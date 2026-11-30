@@ -153,7 +153,7 @@ export default function HomeScreen() {
           ) : tab === 'following' ? (
             <EmptyState
               title={followingIds.length ? 'Nothing new from people you follow' : "You're not following anyone yet"}
-              description="Follow contributors and tutors from People to follow or Explore → People."
+              description="Follow people from People to follow or Explore → People."
             />
           ) : (
             <EmptyState title="No posts yet" description="Be the first to share something with the community." />

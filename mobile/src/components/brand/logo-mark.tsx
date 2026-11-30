@@ -1,25 +1,20 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { Sparkles } from 'lucide-react-native';
-import { StyleSheet } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { BrandGradient } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
-/** The rounded gradient tile with sparkles that sits beside "Career Insight". */
-export function LogoMark({ size = 32 }: { size?: number }) {
+/** Navy on light backgrounds; lightened in dark mode so it stays legible. */
+export const LogoColors = { light: '#1B2B5E', dark: '#E8ECF7' } as const;
+
+/** The "Ci" mark that sits beside "Career Insight". */
+export function LogoMark({ size = 32, color }: { size?: number; color?: string }) {
+  const scheme = useColorScheme();
+  const fill = color ?? (scheme === 'dark' ? LogoColors.dark : LogoColors.light);
+
   return (
-    <LinearGradient
-      colors={BrandGradient}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.tile, { width: size, height: size, borderRadius: size * 0.28 }]}>
-      <Sparkles color="#FFFFFF" size={size * 0.56} strokeWidth={2} />
-    </LinearGradient>
+    <Svg width={size} height={size} viewBox="16 16 68 68" accessibilityLabel="Career Insight">
+      <Path fill={fill} d="M74.02 27.92A33 33 0 1 0 74.02 72.08L61.39 60.71A16 16 0 1 1 61.39 39.29Z" />
+      <Rect fill={fill} x={77.5} y={42} width={6} height={34} rx={1.2} />
+      <Circle fill={fill} cx={80.5} cy={32} r={3.8} />
+    </Svg>
   );
 }
-
-const styles = StyleSheet.create({
-  tile: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

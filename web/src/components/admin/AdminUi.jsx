@@ -212,3 +212,22 @@ export function downloadCsv(filename, header, rows) {
   link.click()
   URL.revokeObjectURL(url)
 }
+
+/** Native select used as a filter beside the search box; the empty option means "all". */
+export function FilterSelect({ label, value, onChange, options }) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={label}
+      className="h-12 rounded-xl border border-border bg-card px-3 text-sm"
+    >
+      <option value="">{label}</option>
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  )
+}

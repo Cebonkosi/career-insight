@@ -13,7 +13,7 @@ type ChipProps = {
   trailingIcon?: LucideIcon;
 };
 
-/** Filter pill: solid purple when selected, plain or outlined text otherwise. */
+/** Filter pill: solid blue when selected, plain or outlined text otherwise. */
 export function Chip({ label, selected, onPress, outlined, trailingIcon: Icon }: ChipProps) {
   const theme = useTheme();
   const color = selected ? theme.onPrimary : theme.textSecondary;
@@ -39,7 +39,7 @@ export function Chip({ label, selected, onPress, outlined, trailingIcon: Icon }:
 
 type TagProps = {
   label: string;
-  /** solid = purple fill (type), outline = grey pill (value), soft = tinted text-only, warning = orange tint. */
+  /** solid = blue fill (type), outline = grey pill (value), soft = tinted text-only, warning = orange tint. */
   tone?: 'solid' | 'outline' | 'soft' | 'warning';
 };
 

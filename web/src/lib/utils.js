@@ -20,6 +20,7 @@ const PAGE_PATHS = {
   AdminLive: '/admin/live',
   AdminAnalytics: '/admin/analytics',
   AdminAudit: '/admin/audit',
+  AdminSignIns: '/admin/sign-ins',
   Polls: '/polls',
   Login: '/login',
   ForgotPassword: '/forgot-password',

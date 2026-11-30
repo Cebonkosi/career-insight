@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GradientAvatar } from '@/components/brand/gradient-avatar';
 import { ThemedText } from '@/components/themed-text';
-import { contributorTypeLabel } from '@/constants/options';
+import { roleTitle } from '@/components/profiles/profile-header';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ProfileCard } from '@/types/models';
@@ -37,7 +37,7 @@ export function ProfileTile({ card }: { card: ProfileCard }) {
         {card.verified && <BadgeCheck color={theme.primary} size={14} />}
       </View>
       <ThemedText type="caption" themeColor="textMuted" numberOfLines={1}>
-        {contributorTypeLabel(card.contributor_type)}
+        {roleTitle(card)}
       </ThemedText>
     </Pressable>
   );
@@ -64,7 +64,7 @@ export function ProfileRow({ card }: { card: ProfileCard }) {
           {card.verified && <BadgeCheck color={theme.primary} size={14} />}
         </View>
         <ThemedText type="caption" themeColor="textMuted" numberOfLines={1}>
-          {[contributorTypeLabel(card.contributor_type), card.province, `${card.followers_count} followers`]
+          {[roleTitle(card), card.province, `${card.followers_count} followers`]
             .filter(Boolean)
             .join(' · ')}
         </ThemedText>

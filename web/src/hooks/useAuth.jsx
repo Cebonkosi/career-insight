@@ -34,8 +34,12 @@ export function AuthProvider({ children }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
       setSession(session)
+      // Admin sign-ins appear in the Sign-ins log too; repeats within 30 minutes are skipped.
+      if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+        setTimeout(() => supabase.rpc('record_login', { p_platform: 'admin-web' }).then(() => {}, () => {}), 0)
+      }
       await loadProfile(session?.user?.id)
     })
 

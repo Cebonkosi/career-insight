@@ -11,32 +11,32 @@ import { Platform } from 'react-native';
 export const Colors = {
   light: {
     text: '#161823',
-    background: '#F7F8FB',
+    background: '#FFFFFF',
     backgroundElement: '#FFFFFF',
-    backgroundSelected: '#F1F2F6',
+    backgroundSelected: '#F1F5FC',
     textSecondary: '#5E6472',
     textMuted: '#8A90A0',
-    border: '#E3E6EC',
-    primary: '#5B43D6',
-    primarySoft: '#EEEBFC',
+    border: '#E2E8F2',
+    primary: '#1F4FBF',
+    primarySoft: '#EAF0FC',
     onPrimary: '#FFFFFF',
-    accent: '#14B8A6',
+    accent: '#3B82F6',
     warning: '#C2510F',
     warningSoft: '#FDF1E7',
     danger: '#E5484D',
   },
   dark: {
     text: '#F4F4F7',
-    background: '#0F1016',
-    backgroundElement: '#181A22',
-    backgroundSelected: '#22242E',
+    background: '#0B1020',
+    backgroundElement: '#131A2E',
+    backgroundSelected: '#1C2540',
     textSecondary: '#A6ABB8',
     textMuted: '#7D8292',
-    border: '#2A2D38',
-    primary: '#8D7AF0',
-    primarySoft: '#262043',
+    border: '#263049',
+    primary: '#4F7BE0',
+    primarySoft: '#1A2848',
     onPrimary: '#FFFFFF',
-    accent: '#2DD4BF',
+    accent: '#60A5FA',
     warning: '#F59E5B',
     warningSoft: '#33231A',
     danger: '#F87171',
@@ -45,8 +45,8 @@ export const Colors = {
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
-/** Blue-violet to teal, used for the logo tile and initials avatars. */
-export const BrandGradient = ['#5B43D6', '#3B82F6', '#2DD4BF'] as const;
+/** Navy to sky blue, from the logo; used for initials avatars and accent tiles. */
+export const BrandGradient = ['#1B2B5E', '#1F4FBF', '#5B9BF0'] as const;
 
 /**
  * Font families loaded in src/app/_layout.tsx. Display = headings (Space

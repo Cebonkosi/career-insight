@@ -6,14 +6,15 @@ import {
   History,
   LayoutGrid,
   Lock,
+  LogIn,
   LogOut,
   Radio,
   ShieldCheck,
-  Sparkles,
   Users,
   Vote,
 } from 'lucide-react'
 import { GradientAvatar } from '@/components/admin/GradientAvatar'
+import { LogoMark } from '@/components/brand/LogoMark'
 import { auth } from '@/lib/auth'
 import { cn, createPageUrl } from '@/lib/utils'
 
@@ -24,6 +25,7 @@ export const ADMIN_NAV = [
   { page: 'AdminOpportunities', icon: Briefcase, label: 'Opportunities' },
   { page: 'AdminModeration', icon: ShieldCheck, label: 'Content moderation' },
   { page: 'AdminUsers', icon: Users, label: 'Users & roles' },
+  { page: 'AdminSignIns', icon: LogIn, label: 'Sign-ins' },
   { page: 'AdminLive', icon: Radio, label: 'Live sessions' },
   { page: 'AdminAnalytics', icon: BarChart3, label: 'Analytics' },
   { page: 'AdminAudit', icon: History, label: 'Audit log' },
@@ -56,7 +58,7 @@ export function DesktopSidebar({ profile }) {
   return (
     <aside className="fixed inset-y-0 left-0 hidden w-[232px] flex-col overflow-y-auto border-r border-border bg-white px-4 py-6 md:flex">
       <div className="flex items-center gap-2 px-1">
-        <Sparkles className="h-6 w-6 text-primary" strokeWidth={1.75} />
+        <LogoMark className="h-7 w-7 text-[#1B2B5E]" />
         <span className="font-display text-xl font-semibold">Career Insight</span>
       </div>
 

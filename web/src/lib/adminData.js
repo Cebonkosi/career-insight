@@ -284,20 +284,40 @@ export async function fetchRecentDownloads(opportunityId, limit = 8) {
 
 export const USERS_PAGE_SIZE = 12
 
-export async function fetchUsers({ role, search, page }) {
+// Rows come from admin_user_directory: the profile plus sign-in email, last
+// sign-in and sign-in count (0006). It returns nothing to non-admins.
+function usersQuery({ role, search, province, grade }, options) {
   let query = supabase
-    .from('user_profiles')
-    .select('*', { count: 'exact' })
+    .from('admin_user_directory')
+    .select('*', options)
     .order('created_at', { ascending: false })
   if (role === 'tutor') query = query.eq('role', 'contributor').eq('contributor_type', 'tutor')
+  else if (role === 'contributor') query = query.eq('role', 'contributor').or('contributor_type.is.null,contributor_type.neq.tutor')
   else if (role === 'pending') query = query.eq('role', 'contributor').eq('verified', false)
   else if (role) query = query.eq('role', role)
+  if (province) query = query.eq('province', province)
+  if (grade) query = query.or(`grade.eq.${Number(grade)},child_grades.cs.{${Number(grade)}}`)
   const term = searchTerm(search)
-  if (term) query = query.or(`display_name.ilike.%${term}%,organization_name.ilike.%${term}%,email.ilike.%${term}%`)
+  if (term) {
+    query = query.or(
+      ['display_name', 'organization_name', 'sign_in_email', 'school', 'city'].map((c) => `${c}.ilike.%${term}%`).join(',')
+    )
+  }
+  return query
+}
+
+export async function fetchUsers({ page, ...filters }) {
   const from = page * USERS_PAGE_SIZE
-  const { data, error, count: total } = await query.range(from, from + USERS_PAGE_SIZE - 1)
+  const { data, error, count: total } = await usersQuery(filters, { count: 'exact' }).range(from, from + USERS_PAGE_SIZE - 1)
   if (error) throw error
   return { rows: data, total: total ?? 0 }
+}
+
+/** Every user matching the filters (up to 5000), for the CSV export. */
+export async function fetchUsersForExport(filters) {
+  const { data, error } = await usersQuery(filters).range(0, 4999)
+  if (error) throw error
+  return data
 }
 
 /** Role, verification and live-hosting changes; each is written to the audit log by the database. */
@@ -415,4 +435,41 @@ export async function fetchAuditLog({ table, page }) {
   const { data, error, count: total } = await query.range(from, from + AUDIT_PAGE_SIZE - 1)
   if (error) throw error
   return { rows: data, total: total ?? 0 }
+}
+
+// ---------------------------------------------------------------------------
+// Sign-ins: who opened the app, and where they are from (0006)
+// ---------------------------------------------------------------------------
+
+export const SIGN_INS_PAGE_SIZE = 25
+
+function signInsQuery({ role, province, since, search }, options) {
+  let query = supabase
+    .from('admin_login_log')
+    .select('*', options)
+    .order('created_at', { ascending: false })
+  if (role) query = query.eq('role', role)
+  if (province) query = query.eq('province', province)
+  if (since) query = query.gte('created_at', since)
+  const term = searchTerm(search)
+  if (term) {
+    query = query.or(
+      ['display_name', 'organization_name', 'email', 'school', 'city'].map((c) => `${c}.ilike.%${term}%`).join(',')
+    )
+  }
+  return query
+}
+
+export async function fetchSignIns({ page, ...filters }) {
+  const from = page * SIGN_INS_PAGE_SIZE
+  const { data, error, count: total } = await signInsQuery(filters, { count: 'exact' }).range(from, from + SIGN_INS_PAGE_SIZE - 1)
+  if (error) throw error
+  return { rows: data, total: total ?? 0 }
+}
+
+/** Every sign-in matching the filters (up to 5000), for the CSV export. */
+export async function fetchSignInsForExport(filters) {
+  const { data, error } = await signInsQuery(filters).range(0, 4999)
+  if (error) throw error
+  return data
 }

@@ -70,3 +70,45 @@ export const OPPORTUNITY_TYPES = [
 ]
 
 export const GRADES = [8, 9, 10, 11, 12]
+
+export const GENDER_LABELS = {
+  female: 'Female',
+  male: 'Male',
+  other: 'Other',
+  prefer_not_to_say: 'Prefer not to say',
+}
+
+export const RACE_LABELS = {
+  black_african: 'Black African',
+  coloured: 'Coloured',
+  indian_asian: 'Indian / Asian',
+  white: 'White',
+  other: 'Other',
+  prefer_not_to_say: 'Prefer not to say',
+}
+
+export const PLATFORM_LABELS = {
+  ios: 'iPhone',
+  android: 'Android',
+  web: 'Web app',
+  'admin-web': 'Admin panel',
+}
+
+/** "Grade 11 · Female" for students, "Child in Grade 9, 12" for parents. */
+export function learnerSummary(person) {
+  if (person.role === 'student') {
+    return [person.grade && `Grade ${person.grade}`, GENDER_LABELS[person.gender]].filter(Boolean).join(' · ')
+  }
+  if (person.role === 'parent' && person.child_grades?.length) {
+    return `Child in Grade ${person.child_grades.join(', ')}`
+  }
+  return ''
+}
+
+/** School for students, organisation for contributors; then town and province. */
+export function whereFrom(person) {
+  return {
+    place: person.role === 'student' ? person.school : person.organization_name,
+    area: [person.city, person.province].filter(Boolean).join(', '),
+  }
+}
