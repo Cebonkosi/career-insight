@@ -34,7 +34,7 @@ export function AuthorPosts({ authorId, emptyText }: { authorId: string; emptyTe
   return (
     <View style={styles.list}>
       {items.map((post) => (
-        <PostCard key={post.id} post={post} liked={isLiked(post.id)} onToggleLike={() => toggleLike(post.id)} />
+        <PostCard key={post.id} post={post} liked={isLiked(post.id)} onToggleLike={() => toggleLike(post.id)} inset={false} />
       ))}
       {posts.hasNextPage && (
         <Button
@@ -50,6 +50,6 @@ export function AuthorPosts({ authorId, emptyText }: { authorId: string; emptyTe
 
 const styles = StyleSheet.create({
   list: {
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
 });

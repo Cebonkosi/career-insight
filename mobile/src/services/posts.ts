@@ -83,6 +83,27 @@ export async function setPostLiked(userId: string, postId: string, liked: boolea
   if (error && error.code !== '23505') throw error;
 }
 
+export async function listSavedPostIds(userId: string) {
+  const { data, error } = await supabase
+    .from('saved_items')
+    .select('item_id')
+    .eq('user_id', userId)
+    .eq('item_type', 'post')
+    .returns<{ item_id: string }[]>();
+  if (error) throw error;
+  return data.map((row) => row.item_id);
+}
+
+export async function setPostSaved(userId: string, post: Pick<Post, 'id' | 'content'>, saved: boolean) {
+  const { error } = saved
+    ? await supabase
+        .from('saved_items')
+        .insert({ user_id: userId, item_type: 'post', item_id: post.id, item_title: post.content.slice(0, 120) })
+    : await supabase.from('saved_items').delete().eq('user_id', userId).eq('item_type', 'post').eq('item_id', post.id);
+  // Saving twice (double tap) is already the desired state.
+  if (error && error.code !== '23505') throw error;
+}
+
 export async function listComments(postId: string) {
   const { data, error } = await supabase
     .from('comments')
