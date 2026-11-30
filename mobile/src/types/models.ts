@@ -4,6 +4,9 @@
 
 export type UserRole = 'student' | 'parent' | 'contributor' | 'admin';
 
+export type Gender = 'male' | 'female' | 'other' | 'prefer_not_to_say';
+export type Race = 'black_african' | 'coloured' | 'indian_asian' | 'white' | 'other' | 'prefer_not_to_say';
+
 export type ContributorType =
   | 'university'
   | 'college'
@@ -24,8 +27,18 @@ export type UserProfile = {
   province: string | null;
   city: string | null;
   phone: string | null;
+  email: string | null;
+  address: string | null;
   grade: number | null;
   school: string | null;
+  gender: Gender | null;
+  race: Race | null;
+  /** ISO date, YYYY-MM-DD. */
+  date_of_birth: string | null;
+  subjects: string[];
+  knows_career: boolean | null;
+  has_child_in_school: boolean | null;
+  child_grades: number[];
   contributor_type: ContributorType | null;
   organization_name: string | null;
   website: string | null;

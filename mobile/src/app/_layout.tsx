@@ -82,6 +82,7 @@ function RootNavigator() {
 
       <Stack.Protected guard={signedIn && !onboarded} redirectTo={home}>
         <Stack.Screen name="onboarding" />
+        <Stack.Screen name="onboarding-details" />
       </Stack.Protected>
 
       <Stack.Protected guard={!signedIn} redirectTo={home}>

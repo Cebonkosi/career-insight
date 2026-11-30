@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BadgeCheck, Radio, ShieldOff } from 'lucide-react'
+import { BadgeCheck, Download, Radio, ShieldOff } from 'lucide-react'
 import {
   AdminPageHeader,
   FilterTabs,
@@ -10,14 +10,17 @@ import {
   Panel,
   Pill,
   QueryError,
+  FilterSelect,
   SearchBox,
+  downloadCsv,
   formatDate,
+  formatDateTime,
 } from '@/components/admin/AdminUi'
 import { GradientAvatar } from '@/components/admin/GradientAvatar'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
-import { USERS_PAGE_SIZE, fetchUsers, updateUserAccess } from '@/lib/adminData'
-import { CONTRIBUTOR_TYPES } from '@/lib/constants'
+import { USERS_PAGE_SIZE, fetchUsers, fetchUsersForExport, updateUserAccess } from '@/lib/adminData'
+import { CONTRIBUTOR_TYPES, GENDER_LABELS, GRADES, PROVINCES, RACE_LABELS, learnerSummary, whereFrom } from '@/lib/constants'
 import { integrations } from '@/lib/integrations'
 
 const ROLE_TABS = [
@@ -96,10 +99,27 @@ function UserRow({ user, isMe, onChange }) {
               {isMe && <span className="ml-1 text-xs text-muted-foreground">(you)</span>}
             </p>
             <p className="truncate text-xs text-muted-foreground">
-              {[user.organization_name, user.email].filter(Boolean).join(' · ')}
+              {user.sign_in_email ?? user.email}
             </p>
           </div>
         </div>
+      </td>
+      <td className="max-w-[220px] py-3 pr-4 text-sm">
+        <p className="truncate">{whereFrom(user).place || <span className="text-muted-foreground">—</span>}</p>
+        <p className="truncate text-xs text-muted-foreground">{whereFrom(user).area}</p>
+        <p className="truncate text-xs text-muted-foreground">{learnerSummary(user)}</p>
+      </td>
+      <td className="whitespace-nowrap py-3 pr-4 text-sm">
+        {user.last_login_at ? (
+          <>
+            <p>{formatDateTime(user.last_login_at)}</p>
+            <p className="text-xs text-muted-foreground">
+              {user.login_count} visit{user.login_count === 1 ? '' : 's'} logged
+            </p>
+          </>
+        ) : (
+          <span className="text-xs text-muted-foreground">Never</span>
+        )}
       </td>
       <td className="py-3 pr-4">
         <select
@@ -178,13 +198,50 @@ export default function AdminUsers() {
   const [params] = useSearchParams()
   const [role, setRole] = useState(() => params.get('role') ?? '')
   const [search, setSearch] = useState('')
+  const [province, setProvince] = useState('')
+  const [grade, setGrade] = useState('')
   const [page, setPage] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const filters = { role, search, province, grade }
 
   const users = useQuery({
-    queryKey: ['admin', 'users', { role, search, page }],
-    queryFn: () => fetchUsers({ role, search, page }),
+    queryKey: ['admin', 'users', { ...filters, page }],
+    queryFn: () => fetchUsers({ ...filters, page }),
     placeholderData: keepPreviousData,
   })
+
+  async function exportCsv() {
+    setExporting(true)
+    try {
+      const all = await fetchUsersForExport(filters)
+      downloadCsv(
+        `career-insight-users-${new Date().toISOString().slice(0, 10)}.csv`,
+        ['Name', 'Email', 'Role', 'School / organisation', 'Town', 'Province', 'Grade', "Children's grades", 'Gender', 'Race', 'Date of birth', 'Phone', 'Approved', 'Joined', 'Last sign-in', 'Visits logged'],
+        all.map((u) => [
+          u.display_name,
+          u.sign_in_email ?? u.email,
+          roleLabel(u),
+          whereFrom(u).place,
+          u.city,
+          u.province,
+          u.grade,
+          u.child_grades?.join(' '),
+          GENDER_LABELS[u.gender],
+          RACE_LABELS[u.race],
+          u.date_of_birth,
+          u.phone,
+          u.role === 'contributor' ? (u.verified ? 'Yes' : 'No') : '',
+          u.created_at?.slice(0, 10),
+          u.last_login_at && formatDateTime(u.last_login_at),
+          u.login_count,
+        ])
+      )
+    } catch (error) {
+      toast.error(error.message ?? 'Could not export users')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   async function change(user, changes) {
     await updateUserAccess(user.id, changes)
@@ -207,7 +264,12 @@ export default function AdminUsers() {
     <div className="mx-auto max-w-[1180px] space-y-6 px-4 py-8 md:px-8">
       <AdminPageHeader
         title="Users & roles"
-        description="Approve contributors and tutors, grant live hosting and change roles. Every change is audited."
+        description="Who uses Career Insight and where they are from. Approve contributors and tutors, grant live hosting and change roles. Every change is audited."
+        actions={
+          <Button variant="outline" onClick={exportCsv} disabled={exporting}>
+            <Download /> {exporting ? 'Exporting…' : 'Export CSV'}
+          </Button>
+        }
       />
 
       <div className="flex flex-wrap items-center gap-3">
@@ -225,16 +287,36 @@ export default function AdminUsers() {
             setSearch(value)
             setPage(0)
           }}
-          placeholder="Search name, organisation or email"
+          placeholder="Search name, school, town or email"
+        />
+        <FilterSelect
+          label="All provinces"
+          value={province}
+          onChange={(value) => {
+            setProvince(value)
+            setPage(0)
+          }}
+          options={PROVINCES.map((p) => ({ value: p, label: p }))}
+        />
+        <FilterSelect
+          label="All grades"
+          value={grade}
+          onChange={(value) => {
+            setGrade(value)
+            setPage(0)
+          }}
+          options={GRADES.map((g) => ({ value: String(g), label: `Grade ${g}` }))}
         />
       </div>
 
       <Panel className="overflow-hidden p-0 md:p-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left">
+          <table className="w-full min-w-[1100px] text-left">
             <thead className="bg-secondary/60">
               <tr className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <th className="py-3 pl-4 pr-4">Person</th>
+                <th className="py-3 pr-4">From</th>
+                <th className="py-3 pr-4">Last sign-in</th>
                 <th className="py-3 pr-4">Role</th>
                 <th className="py-3 pr-4">Approval</th>
                 <th className="py-3 pr-4">Joined</th>
@@ -247,7 +329,7 @@ export default function AdminUsers() {
               ))}
               {!rows.length && (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={7}>
                     {users.isError ? (
                       <QueryError error={users.error} onRetry={() => users.refetch()} what="users" />
                     ) : (
@@ -267,8 +349,9 @@ export default function AdminUsers() {
       </Panel>
 
       <p className="text-xs text-muted-foreground">
-        Tutors can post and see analytics once approved; they host live sessions only after you allow it. Contact
-        details shown here are visible to admins only.
+        Tutors can post and see analytics once approved; they host live sessions only after you allow it. The grade
+        filter also matches parents with a child in that grade. Contact and personal details here are visible to admins
+        only.
       </p>
     </div>
   )

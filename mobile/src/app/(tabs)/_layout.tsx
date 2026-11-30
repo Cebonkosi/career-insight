@@ -18,8 +18,8 @@ export default function TabsLayout() {
   return (
     <NativeTabs
       backgroundColor={theme.backgroundElement}
-      // Android draws the mockups' solid purple pill behind the selected icon, so
-      // that icon is white there; iOS has no pill, so it stays purple.
+      // Android draws the mockups' solid blue pill behind the selected icon, so
+      // that icon is white there; iOS has no pill, so it stays blue.
       indicatorColor={theme.primary}
       tintColor={theme.primary}
       iconColor={{

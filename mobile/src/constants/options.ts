@@ -1,4 +1,4 @@
-import type { ContributorType, OpportunityType, PostType } from '@/types/models';
+import type { ContributorType, Gender, OpportunityType, PostType, Race } from '@/types/models';
 
 export const OPPORTUNITY_TYPES: { value: OpportunityType; label: string; plural: string }[] = [
   { value: 'scholarship', label: 'Scholarship', plural: 'Scholarships' },
@@ -68,3 +68,78 @@ export const PROVINCES = [
 ];
 
 export const GRADES = [8, 9, 10, 11, 12];
+
+export const GENDERS: { value: Gender; label: string }[] = [
+  { value: 'female', label: 'Female' },
+  { value: 'male', label: 'Male' },
+  { value: 'other', label: 'Other' },
+  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+];
+
+export const RACES: { value: Race; label: string }[] = [
+  { value: 'black_african', label: 'Black African' },
+  { value: 'coloured', label: 'Coloured' },
+  { value: 'indian_asian', label: 'Indian / Asian' },
+  { value: 'white', label: 'White' },
+  { value: 'other', label: 'Other' },
+  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+];
+
+const LANGUAGES = [
+  'English',
+  'Afrikaans',
+  'isiZulu',
+  'isiXhosa',
+  'isiNdebele',
+  'Sepedi',
+  'Sesotho',
+  'Setswana',
+  'siSwati',
+  'Tshivenda',
+  'Xitsonga',
+];
+
+/** CAPS subjects for the Senior Phase (Grades 8–9). */
+const SENIOR_PHASE_SUBJECTS = [
+  ...LANGUAGES,
+  'Mathematics',
+  'Natural Sciences',
+  'Social Sciences',
+  'Economic and Management Sciences',
+  'Technology',
+  'Creative Arts',
+  'Life Orientation',
+];
+
+/** CAPS subjects for the FET Phase (Grades 10–12). */
+const FET_SUBJECTS = [
+  ...LANGUAGES,
+  'Mathematics',
+  'Mathematical Literacy',
+  'Technical Mathematics',
+  'Physical Sciences',
+  'Life Sciences',
+  'Technical Sciences',
+  'Agricultural Sciences',
+  'Accounting',
+  'Business Studies',
+  'Economics',
+  'Geography',
+  'History',
+  'Life Orientation',
+  'Computer Applications Technology',
+  'Information Technology',
+  'Engineering Graphics and Design',
+  'Consumer Studies',
+  'Hospitality Studies',
+  'Tourism',
+  'Dramatic Arts',
+  'Visual Arts',
+  'Music',
+  'Design',
+  'Religion Studies',
+];
+
+export function subjectsForGrade(grade: number | null) {
+  return grade !== null && grade <= 9 ? SENIOR_PHASE_SUBJECTS : FET_SUBJECTS;
+}

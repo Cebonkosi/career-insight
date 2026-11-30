@@ -15,12 +15,29 @@ export type NewProfile = {
   user_id: string;
   role: Exclude<UserRole, 'admin'>;
   display_name: string;
-  province: string | null;
-  grade: number | null;
-  school: string | null;
   contributor_type: ContributorType | null;
-  organization_name: string | null;
-};
+} & Partial<
+  Pick<
+    UserProfile,
+    | 'province'
+    | 'city'
+    | 'grade'
+    | 'school'
+    | 'gender'
+    | 'race'
+    | 'date_of_birth'
+    | 'subjects'
+    | 'knows_career'
+    | 'has_child_in_school'
+    | 'child_grades'
+    | 'address'
+    | 'phone'
+    | 'email'
+    | 'website'
+    | 'bio'
+    | 'organization_name'
+  >
+>;
 
 export async function createProfile(profile: NewProfile) {
   const { error } = await supabase
@@ -53,9 +70,9 @@ export async function getProfileCard(userId: string) {
   return data;
 }
 
-/** Contributor and tutor profiles, optionally filtered by name or organisation. */
+/** Everyone except admins, optionally filtered by name or organisation, so all users can follow each other. */
 export async function searchProfiles(search: string, limit = 20) {
-  let query = supabase.from('profile_cards').select('*').eq('role', 'contributor');
+  let query = supabase.from('profile_cards').select('*').neq('role', 'admin');
   const term = search.trim().replace(/[,()%*]/g, ' ');
   if (term) query = query.or(`display_name.ilike.%${term}%,organization_name.ilike.%${term}%`);
   const { data, error } = await query

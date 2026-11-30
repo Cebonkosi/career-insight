@@ -20,6 +20,7 @@ import AdminUsers from '@/pages/AdminUsers'
 import AdminLive from '@/pages/AdminLive'
 import AdminAnalytics from '@/pages/AdminAnalytics'
 import AdminAudit from '@/pages/AdminAudit'
+import AdminSignIns from '@/pages/AdminSignIns'
 import Polls from '@/pages/Polls'
 
 const queryClient = new QueryClient({
@@ -50,6 +51,7 @@ export default function App() {
                 <Route path="/admin/live" element={<AdminLive />} />
                 <Route path="/admin/analytics" element={<AdminAnalytics />} />
                 <Route path="/admin/audit" element={<AdminAudit />} />
+                <Route path="/admin/sign-ins" element={<AdminSignIns />} />
                 <Route path="/admin/contributors" element={<Navigate to="/admin/users?role=pending" replace />} />
                 {/* The learner-facing opportunity and live pages now live in the mobile app. */}
                 <Route path="/opportunities/*" element={<Navigate to="/admin/opportunities" replace />} />

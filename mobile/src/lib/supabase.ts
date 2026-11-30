@@ -19,7 +19,9 @@ export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
     storage: Platform.OS === 'web' ? undefined : localStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // Web picks the OAuth redirect up from the URL itself; native exchanges it
+    // manually in src/lib/oauth.ts, where there is no window to read.
+    detectSessionInUrl: Platform.OS === 'web',
   },
 });
 

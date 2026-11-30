@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
 import { AuthScreen } from '@/components/auth/auth-screen';
+import { GoogleButton } from '@/components/auth/google-button';
+import { OrDivider } from '@/components/auth/or-divider';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { errorMessage } from '@/lib/format';
+import { signInWithGoogle } from '@/lib/oauth';
 import { supabase } from '@/lib/supabase';
 
 export default function SignUpScreen() {
@@ -16,6 +19,18 @@ export default function SignUpScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+
+  async function handleGoogleSignIn() {
+    setGoogleSubmitting(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      Alert.alert('Could not sign up with Google', errorMessage(error, 'Please try again.'));
+    } finally {
+      setGoogleSubmitting(false);
+    }
+  }
 
   async function handleSignUp() {
     if (password.length < 8) {
@@ -101,6 +116,8 @@ export default function SignUpScreen() {
         loading={submitting}
         disabled={!email || !password || !confirmPassword}
       />
+      <OrDivider />
+      <GoogleButton onPress={handleGoogleSignIn} loading={googleSubmitting} />
       <ThemedText type="small" themeColor="textSecondary" style={styles.footer}>
         Already have an account?{' '}
         <Link href="/sign-in" replace>

@@ -7,7 +7,7 @@
 @layer base {
   /* Matches the Career Insight design set and mobile/src/constants/theme.ts. */
   :root {
-    --background: 225 33% 98%;
+    --background: 0 0% 100%;
     --foreground: 231 22% 11%;
 
     --card: 0 0% 100%;
@@ -16,14 +16,14 @@
     --popover: 0 0% 100%;
     --popover-foreground: 231 22% 11%;
 
-    --primary: 250 64% 55%;
+    --primary: 222 72% 44%;
     --primary-foreground: 0 0% 100%;
-    --primary-soft: 250 80% 96%;
+    --primary-soft: 220 75% 95%;
 
     --secondary: 225 20% 95%;
     --secondary-foreground: 231 22% 11%;
 
-    --accent: 173 80% 40%;
+    --accent: 217 91% 60%;
     --accent-foreground: 0 0% 100%;
 
     --muted: 225 20% 95%;
@@ -38,7 +38,7 @@
 
     --border: 220 18% 91%;
     --input: 220 18% 91%;
-    --ring: 250 64% 55%;
+    --ring: 222 72% 44%;
 
     --radius: 0.75rem;
   }
@@ -63,9 +63,9 @@
   .gradient-brand {
     @apply bg-gradient-to-r from-primary to-accent;
   }
-  /* Blue-violet → teal used for the logo and initials avatars. */
+  /* Navy → sky blue from the logo, used for initials avatars. */
   .brand-gradient {
-    background-image: linear-gradient(135deg, #5b43d6 0%, #3b82f6 55%, #2dd4bf 100%);
+    background-image: linear-gradient(135deg, #1b2b5e 0%, #1f4fbf 55%, #5b9bf0 100%);
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;

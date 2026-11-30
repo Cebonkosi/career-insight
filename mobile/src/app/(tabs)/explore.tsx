@@ -77,16 +77,16 @@ function PeopleSearch({ modeSwitch }: { modeSwitch: ReactNode }) {
       ListHeaderComponent={
         <View style={styles.header}>
           {modeSwitch}
-          <ScreenIntro title="Find your people." subtitle="Institutions, professionals and tutors sharing what they know." />
+          <ScreenIntro title="Find your people." subtitle="Students, parents, tutors and institutions on Career Insight." />
           <View style={[styles.search, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
             <Search color={theme.textSecondary} size={20} />
             <TextInput
               value={search}
               onChangeText={setSearch}
-              placeholder="Search contributors and tutors"
+              placeholder="Search people and organisations"
               placeholderTextColor={theme.textMuted}
               returnKeyType="search"
-              accessibilityLabel="Search contributors and tutors"
+              accessibilityLabel="Search people and organisations"
               style={[styles.searchInput, { color: theme.text }]}
             />
           </View>
@@ -97,7 +97,7 @@ function PeopleSearch({ modeSwitch }: { modeSwitch: ReactNode }) {
           <QueryState isPending={query.isPending} error={query.error} onRetry={() => query.refetch()} label="profiles" />
         ) : (
           <EmptyState
-            title={term ? `No one matches "${term}"` : 'No contributors yet'}
+            title={term ? `No one matches "${term}"` : 'No one here yet'}
             description={term ? 'Try a different name or organisation.' : 'Check back soon.'}
           />
         )
