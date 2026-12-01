@@ -71,6 +71,18 @@ export function OpportunityStatusPill({ status }) {
   return <Pill tone={pill.tone}>{pill.label}</Pill>
 }
 
+export function CareerStatusPill({ status }) {
+  return status === 'published' ? <Pill tone="success">Published</Pill> : <Pill tone="primary">Draft</Pill>
+}
+
+/** "Created", "Deleted", or "field: from → to; …" for an audit log entry. */
+export function describeAuditEntry(entry) {
+  if (entry.action !== 'update') return entry.action === 'insert' ? 'Created' : 'Deleted'
+  return Object.entries(entry.details ?? {})
+    .map(([field, change]) => `${field.replaceAll('_', ' ')}: ${JSON.stringify(change?.from)} → ${JSON.stringify(change?.to)}`)
+    .join('; ')
+}
+
 export function formatShortDate(iso) {
   return iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'
 }
