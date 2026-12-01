@@ -7,7 +7,7 @@ import { PostComposer } from '@/components/posts/post-composer';
 import { ScreenIntro, TabScreen } from '@/components/tab-screen';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { createPost } from '@/services/posts';
+import { createPollPost, createPost } from '@/services/posts';
 
 /** Centre "Post" tab (UAT NAV-001, POST-001…005). */
 export default function PostScreen() {
@@ -23,7 +23,9 @@ export default function PostScreen() {
           <PostComposer
             submitLabel="Publish post"
             onSubmit={async (input) => {
-              const post = await createPost(session!.user.id, input);
+              const post = input.poll_options
+                ? await createPollPost(input.content, input.poll_options)
+                : await createPost(session!.user.id, input);
               queryClient.invalidateQueries({ queryKey: ['posts'] });
               router.push({ pathname: '/post/[id]', params: { id: post.id } });
             }}

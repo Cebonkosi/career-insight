@@ -1,8 +1,7 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { ArrowRight } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Search } from 'lucide-react-native';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ApprovalBanner } from '@/components/approval-banner';
 import { EmptyState } from '@/components/empty-state';
@@ -10,22 +9,17 @@ import { OpportunityCoverCard } from '@/components/opportunities/opportunity-cov
 import { PostCard } from '@/components/posts/post-card';
 import { RecommendedStrip, groupRecommendations, type RecommendationGroup } from '@/components/posts/recommended-strip';
 import { QueryState } from '@/components/query-state';
-import { ScreenIntro, TabScreen } from '@/components/tab-screen';
-import { ThemedText } from '@/components/themed-text';
-import { Segmented } from '@/components/ui/segmented';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { TabScreen } from '@/components/tab-screen';
+import { BottomTabInset, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useFollowing } from '@/hooks/use-following';
 import { usePostLikes } from '@/hooks/use-post-likes';
-import { useRole } from '@/hooks/use-role';
 import { useTheme } from '@/hooks/use-theme';
 import { queryKeys } from '@/lib/query-keys';
 import { listLatestOpportunities } from '@/services/opportunities';
-import { POSTS_PAGE_SIZE, listPosts, type FeedScope } from '@/services/posts';
+import { POSTS_PAGE_SIZE, listPosts } from '@/services/posts';
 import { listRecommendedProfiles } from '@/services/profile';
 import type { Post } from '@/types/models';
-
-type FeedTab = 'for_you' | 'following';
 
 type FeedItem = { kind: 'post'; post: Post } | { kind: 'recommended'; group: RecommendationGroup; key: string };
 
@@ -51,41 +45,14 @@ function withRecommendations(posts: Post[], groups: RecommendationGroup[]): Feed
   return items;
 }
 
-const FEED_TABS: { value: FeedTab; label: string }[] = [
-  { value: 'for_you', label: 'For you' },
-  { value: 'following', label: 'Following' },
-];
-
-function SectionHeader({ title, actionLabel, onAction }: { title: string; actionLabel?: string; onAction?: () => void }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.sectionHeader}>
-      <ThemedText type="heading">{title}</ThemedText>
-      {actionLabel && (
-        <Pressable accessibilityRole="link" onPress={onAction} hitSlop={8} style={styles.inline}>
-          <ThemedText type="link">{actionLabel}</ThemedText>
-          <ArrowRight color={theme.primary} size={14} />
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-function greeting(role: string | undefined, name: string) {
-  const first = name.split(' ')[0];
-  if (role === 'parent') return { title: 'Support their next step.', subtitle: `Welcome, ${first}. Explore possibilities together.` };
-  if (role === 'contributor' || role === 'admin') {
-    return { title: 'Make an impact.', subtitle: `Hi ${first}. Your stories can help a learner find their next step.` };
-  }
-  return { title: 'Your future starts here.', subtitle: `Hi ${first}. Let's turn your curiosity into a plan.` };
-}
-
-/** Home: opportunity and people rows (UAT NAV-007, OPP-010) above the community feed. */
+/** Home: a search bar and opportunity row (UAT NAV-007, OPP-010) above the community feed. */
 export default function HomeScreen() {
-  const { profile, session } = useAuth();
-  const { isLearner } = useRole();
-  const [tab, setTab] = useState<FeedTab>('for_you');
+  const theme = useTheme();
+  const { session } = useAuth();
   const { followingIds } = useFollowing();
+  const [search, setSearch] = useState('');
+  // Defer the term so typing stays responsive while the feed refetches.
+  const term = useDeferredValue(search.trim());
 
   const opportunities = useQuery({ queryKey: queryKeys.latestOpportunities, queryFn: () => listLatestOpportunities() });
   const viewerId = session!.user.id;
@@ -94,32 +61,39 @@ export default function HomeScreen() {
     queryFn: () => listRecommendedProfiles(viewerId),
   });
 
-  const scope: FeedScope = tab === 'following' ? { kind: 'following', authorIds: followingIds } : { kind: 'all' };
   const feed = useInfiniteQuery({
-    queryKey: queryKeys.feed(tab === 'following' ? `following:${followingIds.join(',')}` : 'all'),
-    queryFn: ({ pageParam }) => listPosts(scope, pageParam, session?.user.id),
+    queryKey: queryKeys.feed('all', term),
+    queryFn: ({ pageParam }) => listPosts({ kind: 'all' }, pageParam, session?.user.id, term),
+    placeholderData: keepPreviousData,
     initialPageParam: 0,
     getNextPageParam: (last, _pages, lastParam) => (last.length === POSTS_PAGE_SIZE ? lastParam + 1 : undefined),
   });
   const posts = useMemo(() => feed.data?.pages.flat() ?? [], [feed.data]);
   const { isLiked, toggleLike } = usePostLikes(posts);
 
-  const intro = greeting(profile?.role, profile?.display_name ?? '');
   const groups = useMemo(() => groupRecommendations(recommended.data ?? [], followingIds), [recommended.data, followingIds]);
-  const items = useMemo(() => withRecommendations(posts, groups), [posts, groups]);
+  // Recommendation rows would interrupt search results, so only mix them into the plain feed.
+  const items = useMemo(() => (term ? posts.map((post): FeedItem => ({ kind: 'post', post })) : withRecommendations(posts, groups)), [posts, groups, term]);
 
   const header = (
     <View style={styles.header}>
-      <ScreenIntro title={intro.title} subtitle={intro.subtitle} />
+      <View style={[styles.search, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+        <Search color={theme.textSecondary} size={20} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search posts and people"
+          placeholderTextColor={theme.textMuted}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+          accessibilityLabel="Search posts and people"
+          style={[styles.searchInput, { color: theme.text }]}
+        />
+      </View>
       <ApprovalBanner />
 
-      <View style={styles.section}>
-        <SectionHeader
-          title={isLearner ? "Don't miss these" : 'Latest opportunities'}
-          actionLabel={isLearner ? 'Explore' : undefined}
-          onAction={() => router.navigate('/explore')}
-        />
-        {opportunities.data?.length ? (
+      {!term &&
+        (opportunities.data?.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
             {opportunities.data.map((opp) => (
               <OpportunityCoverCard key={opp.id} opportunity={opp} />
@@ -132,17 +106,7 @@ export default function HomeScreen() {
             onRetry={() => opportunities.refetch()}
             label="opportunities"
           />
-        ) : (
-          <ThemedText type="small" themeColor="textSecondary">
-            New opportunities will appear here as soon as they&apos;re published.
-          </ThemedText>
-        )}
-      </View>
-
-      <View style={styles.section}>
-        <SectionHeader title="From your community" />
-        <Segmented options={FEED_TABS} value={tab} onChange={setTab} />
-      </View>
+        ) : null)}
     </View>
   );
 
@@ -160,6 +124,8 @@ export default function HomeScreen() {
         }
         ListHeaderComponent={header}
         contentContainerStyle={styles.list}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         refreshing={feed.isRefetching && !feed.isFetchingNextPage}
         onRefresh={() => {
           feed.refetch();
@@ -173,17 +139,14 @@ export default function HomeScreen() {
         ListEmptyComponent={
           feed.isPending || feed.isError ? (
             <QueryState isPending={feed.isPending} error={feed.error} onRetry={() => feed.refetch()} label="posts" />
-          ) : tab === 'following' ? (
-            <EmptyState
-              title={followingIds.length ? 'Nothing new from people you follow' : "You're not following anyone yet"}
-              description="Follow people from the recommendations in For you, or Explore → People."
-            />
+          ) : term ? (
+            <EmptyState title={`Nothing matches "${term}"`} description="Try a different word or name." />
           ) : (
             <EmptyState title="No posts yet" description="Be the first to share something with the community." />
           )
         }
         ListFooterComponent={
-          feed.isFetchingNextPage ? <QueryState isPending label="more posts" /> : !posts.length && groups[0] ? <RecommendedStrip group={groups[0]} /> : undefined
+          feed.isFetchingNextPage ? <QueryState isPending label="more posts" /> : !posts.length && !term && groups[0] ? <RecommendedStrip group={groups[0]} /> : undefined
         }
       />
     </TabScreen>
@@ -200,18 +163,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.two,
   },
-  section: {
-    gap: Spacing.three - 4,
-  },
-  sectionHeader: {
+  search: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.two + 2,
+    minHeight: 50,
+    borderWidth: 1,
+    borderRadius: Radius.control,
+    paddingHorizontal: Spacing.three,
   },
-  inline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
+  searchInput: {
+    flex: 1,
+    fontFamily: Fonts.regular,
+    fontSize: 15,
+    paddingVertical: Spacing.two,
   },
   row: {
     gap: Spacing.three - 4,

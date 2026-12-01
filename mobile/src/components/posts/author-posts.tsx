@@ -10,9 +10,28 @@ import { useAuth } from '@/hooks/use-auth';
 import { usePostLikes } from '@/hooks/use-post-likes';
 import { queryKeys } from '@/lib/query-keys';
 import { POSTS_PAGE_SIZE, listPosts } from '@/services/posts';
+import { isPostVideoUrl } from '@/services/storage';
+import type { Post } from '@/types/models';
+
+export type AuthorPostsFilter = 'all' | 'photos' | 'videos';
+
+function matches(post: Post, filter: AuthorPostsFilter) {
+  if (filter === 'all') return true;
+  const media = post.media_urls?.[0];
+  if (!media) return false;
+  return filter === 'videos' ? isPostVideoUrl(media) : !isPostVideoUrl(media);
+}
 
 /** A person's post history, newest first, loaded a page at a time (UAT POST-009). */
-export function AuthorPosts({ authorId, emptyText }: { authorId: string; emptyText: string }) {
+export function AuthorPosts({
+  authorId,
+  emptyText,
+  filter = 'all',
+}: {
+  authorId: string;
+  emptyText: string;
+  filter?: AuthorPostsFilter;
+}) {
   const { session } = useAuth();
   const posts = useInfiniteQuery({
     queryKey: queryKeys.authorPosts(authorId),
@@ -20,15 +39,20 @@ export function AuthorPosts({ authorId, emptyText }: { authorId: string; emptyTe
     initialPageParam: 0,
     getNextPageParam: (last, _pages, lastParam) => (last.length === POSTS_PAGE_SIZE ? lastParam + 1 : undefined),
   });
-  const items = posts.data?.pages.flat() ?? [];
-  const { isLiked, toggleLike } = usePostLikes(items);
+  const all = posts.data?.pages.flat() ?? [];
+  const items = all.filter((post) => matches(post, filter));
+  const { isLiked, toggleLike } = usePostLikes(all);
 
-  if (!items.length) {
+  if (!all.length) {
     return posts.isPending || posts.isError ? (
       <QueryState isPending={posts.isPending} error={posts.error} onRetry={() => posts.refetch()} label="posts" />
     ) : (
       <EmptyState title="No posts yet" description={emptyText} />
     );
+  }
+
+  if (!items.length && !posts.hasNextPage) {
+    return <EmptyState title={filter === 'videos' ? 'No videos yet' : 'No photos yet'} />;
   }
 
   return (

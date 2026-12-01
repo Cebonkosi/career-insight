@@ -1,17 +1,22 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { BadgeCheck, Bookmark, Heart, MessageCircle, Send } from 'lucide-react-native';
+import { BadgeCheck, Bookmark, Heart, MessageCircle, Plus, Send } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GradientAvatar } from '@/components/brand/gradient-avatar';
+import { PostPoll } from '@/components/posts/post-poll';
+import { PostVideo } from '@/components/posts/post-video';
 import { ThemedText } from '@/components/themed-text';
 import { Tag } from '@/components/ui/chip';
 import { postTypeLabel } from '@/constants/options';
 import { Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/hooks/use-auth';
+import { useFollowing } from '@/hooks/use-following';
 import { useSavedPosts } from '@/hooks/use-saved-posts';
 import { useTheme } from '@/hooks/use-theme';
 import { timeAgo } from '@/lib/format';
 import { sharePost } from '@/lib/share-post';
+import { isPostVideoUrl, postVideoPoster } from '@/services/storage';
 import type { Post } from '@/types/models';
 
 type PostCardProps = {
@@ -40,6 +45,10 @@ export function PostCard({ post, liked, onToggleLike, standalone, inset = true }
   const theme = useTheme();
   const { isSaved, toggleSaved } = useSavedPosts();
   const saved = isSaved(post.id);
+  const { session } = useAuth();
+  const { isFollowing, toggleFollow } = useFollowing();
+  // The "+" follows the author in one tap; once followed it goes away (unfollow lives on their profile).
+  const canFollow = post.author_id !== session?.user.id && !isFollowing(post.author_id);
   const verifiedAuthor = post.author_role === 'contributor' || post.author_role === 'admin';
   const image = post.media_urls?.[0];
 
@@ -51,7 +60,19 @@ export function PostCard({ post, liked, onToggleLike, standalone, inset = true }
           accessibilityLabel={`Open ${post.author_name ?? 'member'}'s profile`}
           onPress={() => router.push({ pathname: '/profile/[userId]', params: { userId: post.author_id } })}
           style={styles.author}>
-          <GradientAvatar name={post.author_name ?? 'Member'} imageUrl={post.author_avatar} size={48} />
+          <View>
+            <GradientAvatar name={post.author_name ?? 'Member'} imageUrl={post.author_avatar} size={48} />
+            {canFollow && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Follow ${post.author_name ?? 'member'}`}
+                hitSlop={8}
+                onPress={() => toggleFollow(post.author_id)}
+                style={[styles.follow, { backgroundColor: theme.primary, borderColor: theme.background }]}>
+                <Plus color="#fff" size={12} strokeWidth={3} />
+              </Pressable>
+            )}
+          </View>
           <View style={styles.flex}>
             <View style={styles.nameRow}>
               <ThemedText type="smallBold" numberOfLines={1} style={styles.shrink}>
@@ -75,7 +96,14 @@ export function PostCard({ post, liked, onToggleLike, standalone, inset = true }
         {post.content}
       </ThemedText>
 
-      {image && <Image source={image} style={styles.image} contentFit="cover" transition={150} accessibilityLabel="Post image" />}
+      {post.post_type === 'poll' && <PostPoll post={post} />}
+
+      {image &&
+        (isPostVideoUrl(image) ? (
+          <PostVideo uri={image} poster={postVideoPoster(post.media_urls)} />
+        ) : (
+          <Image source={image} style={styles.image} contentFit="cover" transition={150} accessibilityLabel="Post image" />
+        ))}
 
       <View style={styles.actions}>
         <Pressable
@@ -172,6 +200,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
+  },
+  follow: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   image: {
     width: '100%',

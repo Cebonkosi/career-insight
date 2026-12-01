@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 type ButtonProps = Omit<PressableProps, 'children'> & {
   title: string;
-  variant?: 'primary' | 'outline' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
   icon?: LucideIcon;
   loading?: boolean;
 };
@@ -14,7 +14,7 @@ type ButtonProps = Omit<PressableProps, 'children'> & {
 export function Button({ title, variant = 'primary', icon: Icon, loading, disabled, style, ...rest }: ButtonProps) {
   const theme = useTheme();
   const filled = variant === 'primary' || variant === 'danger';
-  const textColor = filled ? theme.onPrimary : theme.primary;
+  const textColor = filled ? theme.onPrimary : variant === 'secondary' ? theme.text : theme.primary;
 
   return (
     <Pressable
@@ -24,6 +24,7 @@ export function Button({ title, variant = 'primary', icon: Icon, loading, disabl
         styles.base,
         variant === 'primary' && { backgroundColor: theme.primary },
         variant === 'danger' && { backgroundColor: theme.danger },
+        variant === 'secondary' && { backgroundColor: theme.backgroundSelected },
         variant === 'outline' && {
           borderWidth: 1,
           borderColor: theme.border,
