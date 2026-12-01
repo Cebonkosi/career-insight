@@ -244,6 +244,203 @@ export function uploadForm(file) {
   return upload('forms', 'application-forms', file)
 }
 
+export function uploadCareerImage(file) {
+  return upload('public-media', 'career-images', file)
+}
+
+// ---------------------------------------------------------------------------
+// Careers (admin-managed library learners browse)
+// ---------------------------------------------------------------------------
+
+export const CAREER_TABS = [
+  { value: '', label: 'All' },
+  { value: 'published', label: 'Published' },
+  { value: 'draft', label: 'Drafts' },
+  { value: 'featured', label: 'Featured' },
+]
+
+export const CAREER_PAGE_SIZE = 10
+
+export async function fetchCareerStatusCounts() {
+  const base = () => supabase.from('careers').select('id', { count: 'exact', head: true })
+  const [all, published, draft, featured] = await Promise.all([
+    count(base()),
+    count(base().eq('status', 'published')),
+    count(base().eq('status', 'draft')),
+    count(base().eq('featured', true)),
+  ])
+  return { '': all, published, draft, featured }
+}
+
+function careerQuery({ status, search, category, demand }, options) {
+  let query = supabase.from('careers').select('*', options)
+  if (status === 'featured') query = query.eq('featured', true)
+  else if (status) query = query.eq('status', status)
+  if (category) query = query.eq('category', category)
+  if (demand) query = query.eq('demand_level', demand)
+  const term = searchTerm(search)
+  if (term) query = query.or(`title.ilike.%${term}%,description.ilike.%${term}%`)
+  return query.order('updated_at', { ascending: false })
+}
+
+export async function fetchCareers({ page, ...filters }) {
+  const from = page * CAREER_PAGE_SIZE
+  const { data, error, count: total } = await careerQuery(filters, { count: 'exact' }).range(from, from + CAREER_PAGE_SIZE - 1)
+  if (error) throw error
+  return { rows: data, total: total ?? 0 }
+}
+
+export async function fetchCareersForExport(filters) {
+  const { data, error } = await careerQuery(filters).limit(1000)
+  if (error) throw error
+  return data
+}
+
+export async function fetchCareer(id) {
+  const { data, error } = await supabase.from('careers').select('*').eq('id', id).single()
+  if (error) throw error
+  return data
+}
+
+/** Every career's id and title, for the "related careers" picker and for labelling links. */
+export async function fetchCareerOptions() {
+  const { data, error } = await supabase.from('careers').select('id, title, status').order('title', { ascending: true })
+  if (error) throw error
+  return data
+}
+
+export function slugify(text) {
+  return (text ?? '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+}
+
+/** Insert or update a career. A duplicate slug comes back as a readable error. */
+export async function saveCareer(id, fields) {
+  const query = id ? supabase.from('careers').update(fields).eq('id', id) : supabase.from('careers').insert(fields)
+  const { data, error } = await query.select().single()
+  if (error) {
+    if (error.code === '23505') throw new Error('Another career already uses that URL slug. Choose a different one.')
+    throw error
+  }
+  return data
+}
+
+export async function deleteCareer(id) {
+  const { error } = await supabase.from('careers').delete().eq('id', id)
+  if (error) throw error
+}
+
+/** A copy saved as a draft, so admins can start a similar career quickly. */
+export async function duplicateCareer(career) {
+  const { id: _id, created_at: _c, updated_at: _u, ...rest } = career
+  return saveCareer(null, {
+    ...rest,
+    title: `${career.title} (copy)`,
+    slug: career.slug ? `${career.slug}-copy-${Date.now().toString(36)}` : null,
+    status: 'draft',
+    featured: false,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Polls (posts of type 'poll' with post_poll_options; writes go through admin RPCs)
+// ---------------------------------------------------------------------------
+
+export const POLL_TABS = [
+  { value: 'open', label: 'Open' },
+  { value: 'closed', label: 'Closed' },
+  { value: 'hidden', label: 'Hidden' },
+  { value: '', label: 'All' },
+]
+
+export const POLL_PAGE_SIZE = 10
+export const MIN_POLL_OPTIONS = 2
+export const MAX_POLL_OPTIONS = 4
+export const MAX_POLL_OPTION_LENGTH = 80
+
+const POLL_SELECT = '*, poll_options:post_poll_options(id, position, label, votes_count)'
+
+function pollQuery({ status, search }, select = POLL_SELECT, options) {
+  let query = supabase.from('posts').select(select, options).eq('post_type', 'poll')
+  if (status === 'open') query = query.eq('status', 'published').is('poll_closed_at', null)
+  else if (status === 'closed') query = query.eq('status', 'published').not('poll_closed_at', 'is', null)
+  else if (status === 'hidden') query = query.in('status', ['removed', 'flagged', 'draft'])
+  const term = searchTerm(search)
+  if (term) query = query.or(`content.ilike.%${term}%,author_name.ilike.%${term}%`)
+  return query.order('created_at', { ascending: false })
+}
+
+function withSortedOptions(poll) {
+  const poll_options = [...(poll.poll_options ?? [])].sort((a, b) => a.position - b.position)
+  return { ...poll, poll_options, total_votes: poll_options.reduce((sum, o) => sum + o.votes_count, 0) }
+}
+
+export async function fetchPollCounts() {
+  const base = () => supabase.from('posts').select('id', { count: 'exact', head: true }).eq('post_type', 'poll')
+  const [all, open, closed, hidden] = await Promise.all([
+    count(base()),
+    count(base().eq('status', 'published').is('poll_closed_at', null)),
+    count(base().eq('status', 'published').not('poll_closed_at', 'is', null)),
+    count(base().in('status', ['removed', 'flagged', 'draft'])),
+  ])
+  return { '': all, open, closed, hidden }
+}
+
+export async function fetchPolls({ page, ...filters }) {
+  const from = page * POLL_PAGE_SIZE
+  const { data, error, count: total } = await pollQuery(filters, POLL_SELECT, { count: 'exact' }).range(from, from + POLL_PAGE_SIZE - 1)
+  if (error) throw error
+  return { rows: data.map(withSortedOptions), total: total ?? 0 }
+}
+
+export async function fetchPollsForExport(filters) {
+  const { data, error } = await pollQuery(filters).limit(1000)
+  if (error) throw error
+  return data.map(withSortedOptions)
+}
+
+/** Create (id null) or edit a poll. `options` is [{ id?, label }] in display order. */
+export async function savePoll(id, question, options) {
+  const { data, error } = await supabase.rpc('admin_save_poll', {
+    p_post_id: id ?? null,
+    p_question: question,
+    p_options: options.map((o) => ({ id: o.id ?? null, label: o.label })),
+  })
+  if (error) throw error
+  return data
+}
+
+export async function setPollClosed(id, closed) {
+  const { error } = await supabase.rpc('admin_set_poll_closed', { p_post_id: id, p_closed: closed })
+  if (error) throw error
+}
+
+export async function resetPollVotes(id) {
+  const { error } = await supabase.rpc('admin_reset_poll_votes', { p_post_id: id })
+  if (error) throw error
+}
+
+export async function deletePoll(id) {
+  const { error } = await supabase.from('posts').delete().eq('id', id)
+  if (error) throw error
+}
+
+/** Votes per option split by voter role: { [optionId]: { student: 4, parent: 1, ... } }. */
+export async function fetchPollBreakdown(id) {
+  const { data, error } = await supabase.rpc('admin_poll_breakdown', { p_post_id: id })
+  if (error) throw error
+  const byOption = {}
+  for (const row of data) {
+    byOption[row.option_id] = { ...byOption[row.option_id], [row.role]: Number(row.votes) }
+  }
+  return byOption
+}
+
 // ---------------------------------------------------------------------------
 // Analytics (views, download events and unique downloaders — never "applications")
 // ---------------------------------------------------------------------------
@@ -324,6 +521,81 @@ export async function fetchUsersForExport(filters) {
 export async function updateUserAccess(profileId, changes) {
   const { data, error } = await supabase.from('user_profiles').update(changes).eq('id', profileId).select().single()
   if (error) throw error
+  return data
+}
+
+// ---------------------------------------------------------------------------
+// Profile page (one person: details, posts, sign-ins, audit trail, follows)
+// ---------------------------------------------------------------------------
+
+/** One person's profile plus sign-in email, last sign-in and visit count. */
+export async function fetchPersonByUserId(userId) {
+  const { data, error } = await supabase.from('admin_user_directory').select('*').eq('user_id', userId).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+/** Any profile field; admins may edit anyone's. Changes to other people's profiles are audited (0012). */
+export function saveProfile(profileId, fields) {
+  return updateUserAccess(profileId, fields)
+}
+
+export function uploadAvatar(file) {
+  return upload('public-media', 'avatars', file)
+}
+
+export const PERSON_POSTS_PAGE_SIZE = 10
+
+export async function fetchPostsByAuthor(userId, page = 0) {
+  const from = page * PERSON_POSTS_PAGE_SIZE
+  const { data, error, count: total } = await supabase
+    .from('posts')
+    .select('*', { count: 'exact' })
+    .eq('author_id', userId)
+    .order('created_at', { ascending: false })
+    .range(from, from + PERSON_POSTS_PAGE_SIZE - 1)
+  if (error) throw error
+  return { rows: data, total: total ?? 0 }
+}
+
+export async function deletePost(postId) {
+  const { error } = await supabase.from('posts').delete().eq('id', postId)
+  if (error) throw error
+}
+
+export async function fetchSignInsForUser(userId, limit = 50) {
+  const { data, error } = await supabase
+    .from('login_events')
+    .select('id, created_at, platform')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return data
+}
+
+/** Audit entries about this profile (targetId = profile id) or made by this person (actorId = user id). */
+export async function fetchAuditEntries({ targetId, actorId, limit = 50 }) {
+  let query = supabase.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(limit)
+  if (targetId) query = query.eq('target_id', targetId)
+  if (actorId) query = query.eq('actor_id', actorId)
+  const { data, error } = await query
+  if (error) throw error
+  return data
+}
+
+/** People who follow `userId` (mode 'followers') or whom `userId` follows (mode 'following'). */
+export async function fetchFollowList(userId, mode) {
+  const [mine, theirs] = mode === 'followers' ? ['following_id', 'follower_id'] : ['follower_id', 'following_id']
+  const { data: follows, error } = await supabase.from('follows').select(theirs).eq(mine, userId).limit(500)
+  if (error) throw error
+  const ids = follows.map((f) => f[theirs])
+  if (!ids.length) return []
+  const { data, error: profileError } = await supabase
+    .from('user_profiles')
+    .select('user_id, display_name, avatar_url, role, contributor_type, organization_name')
+    .in('user_id', ids)
+  if (profileError) throw profileError
   return data
 }
 

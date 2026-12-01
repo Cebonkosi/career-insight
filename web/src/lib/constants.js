@@ -47,6 +47,16 @@ export const CAREER_CATEGORIES = [
   { value: 'media_communication', label: 'Media & Communication' },
 ]
 
+export const DEMAND_LEVELS = [
+  { value: 'high', label: 'High demand' },
+  { value: 'medium', label: 'Medium demand' },
+  { value: 'low', label: 'Low demand' },
+]
+
+export function careerCategoryLabel(value) {
+  return CAREER_CATEGORIES.find((c) => c.value === value)?.label ?? value ?? 'Uncategorised'
+}
+
 export const CONTRIBUTOR_TYPES = [
   { value: 'university', label: 'University' },
   { value: 'college', label: 'College' },

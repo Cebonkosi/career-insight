@@ -141,6 +141,8 @@ export type Post = {
   status: PostStatus;
   /** Present on 'poll' posts. */
   poll_options?: PollOption[];
+  /** Set when an admin has closed voting on a poll. */
+  poll_closed_at?: string | null;
   /** The viewer's own vote (row-level security returns only theirs). */
   my_vote?: { option_id: string }[];
   created_at: string;

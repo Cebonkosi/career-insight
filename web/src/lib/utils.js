@@ -10,6 +10,7 @@ const PAGE_PATHS = {
   Careers: '/careers',
   CareerDetail: '/careers/:id',
   Profile: '/profile',
+  UserProfile: '/profile/:id',
   Notifications: '/notifications',
   Admin: '/admin',
   AdminOpportunities: '/admin/opportunities',

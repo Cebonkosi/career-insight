@@ -1,24 +1,19 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { AdminPageHeader, FilterTabs, Pagination, Panel, QueryError, formatDateTime } from '@/components/admin/AdminUi'
+import { AdminPageHeader, FilterTabs, describeAuditEntry, Pagination, Panel, QueryError, formatDateTime } from '@/components/admin/AdminUi'
 import { AUDIT_PAGE_SIZE, fetchAuditLog } from '@/lib/adminData'
 
 const TABLES = [
   { value: '', label: 'Everything' },
   { value: 'opportunities', label: 'Opportunities' },
+  { value: 'careers', label: 'Careers' },
+  { value: 'polls', label: 'Polls' },
   { value: 'user_profiles', label: 'Users & roles' },
   { value: 'posts', label: 'Content' },
   { value: 'live_streams', label: 'Live sessions' },
 ]
 
 const TABLE_LABELS = Object.fromEntries(TABLES.map((t) => [t.value, t.label]))
-
-function describe(entry) {
-  if (entry.action !== 'update') return entry.action === 'insert' ? 'Created' : 'Deleted'
-  return Object.entries(entry.details ?? {})
-    .map(([field, change]) => `${field.replaceAll('_', ' ')}: ${JSON.stringify(change?.from)} → ${JSON.stringify(change?.to)}`)
-    .join('; ')
-}
 
 /** Who did what, when — written by the database, read-only for admins (UAT ADM-006). */
 export default function AdminAudit() {
@@ -35,7 +30,7 @@ export default function AdminAudit() {
     <div className="mx-auto max-w-[1180px] space-y-6 px-4 py-8 md:px-8">
       <AdminPageHeader
         title="Audit log"
-        description="Every admin change to opportunities, roles, content and live sessions. Entries can't be edited."
+        description="Every admin change to opportunities, careers, roles, content and live sessions. Entries can't be edited."
       />
       <FilterTabs
         tabs={TABLES}
@@ -67,7 +62,7 @@ export default function AdminAudit() {
                     <td className="py-3 pr-4 text-sm">{entry.actor_name}</td>
                     <td className="py-3 pr-4 text-sm">{TABLE_LABELS[entry.target_table] ?? entry.target_table}</td>
                     <td className="max-w-[220px] py-3 pr-4 text-sm">{entry.target_label ?? '—'}</td>
-                    <td className="max-w-[360px] break-words py-3 pr-5 text-xs text-muted-foreground">{describe(entry)}</td>
+                    <td className="max-w-[360px] break-words py-3 pr-5 text-xs text-muted-foreground">{describeAuditEntry(entry)}</td>
                   </tr>
                 ))}
                 {!rows.length && (

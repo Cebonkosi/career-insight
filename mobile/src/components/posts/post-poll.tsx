@@ -13,7 +13,8 @@ import type { Post } from '@/types/models';
 /**
  * A poll post's options. Before voting each option is a tappable row; after
  * voting every row shows its share of the votes and the viewer's pick is
- * ticked. Tapping another option changes the vote.
+ * ticked. Tapping another option changes the vote. Once an admin closes the
+ * poll, everyone sees the results and voting stops.
  */
 export function PostPoll({ post }: { post: Post }) {
   const theme = useTheme();
@@ -50,7 +51,9 @@ export function PostPoll({ post }: { post: Post }) {
   if (!options.length) return null;
 
   const total = options.reduce((sum, o) => sum + o.votes, 0);
-  const voted = Boolean(myVote);
+  const closed = Boolean(post.poll_closed_at);
+  // A closed poll shows its results to everyone and takes no more votes.
+  const voted = Boolean(myVote) || closed;
 
   return (
     <View style={styles.poll}>
@@ -63,7 +66,7 @@ export function PostPoll({ post }: { post: Post }) {
             accessibilityRole="button"
             accessibilityLabel={voted ? `${option.label}, ${share} percent` : `Vote ${option.label}`}
             accessibilityState={{ selected: mine }}
-            disabled={vote.isPending || mine}
+            disabled={closed || vote.isPending || mine}
             onPress={() => vote.mutate(option.id)}
             style={[styles.option, { borderColor: mine ? theme.primary : theme.border, backgroundColor: theme.background }]}>
             {voted && <View style={[styles.bar, { width: `${share}%`, backgroundColor: theme.primarySoft }]} />}
@@ -79,7 +82,7 @@ export function PostPoll({ post }: { post: Post }) {
       })}
       <ThemedText type="caption" themeColor="textMuted">
         {total} {total === 1 ? 'vote' : 'votes'}
-        {voted ? ' · Tap another option to change your vote' : ''}
+        {closed ? ' · Voting has closed' : myVote ? ' · Tap another option to change your vote' : ''}
       </ThemedText>
     </View>
   );
