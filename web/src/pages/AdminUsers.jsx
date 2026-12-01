@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { BadgeCheck, Download, Radio, ShieldOff } from 'lucide-react'
@@ -20,8 +20,10 @@ import { GradientAvatar } from '@/components/admin/GradientAvatar'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
 import { USERS_PAGE_SIZE, fetchUsers, fetchUsersForExport, updateUserAccess } from '@/lib/adminData'
-import { CONTRIBUTOR_TYPES, GENDER_LABELS, GRADES, PROVINCES, RACE_LABELS, learnerSummary, whereFrom } from '@/lib/constants'
+import { GENDER_LABELS, GRADES, PROVINCES, RACE_LABELS, learnerSummary, whereFrom } from '@/lib/constants'
 import { integrations } from '@/lib/integrations'
+import { ROLE_OPTIONS, roleChange, roleLabel, roleValue } from '@/lib/roles'
+import { createPageUrl } from '@/lib/utils'
 
 const ROLE_TABS = [
   { value: '', label: 'Everyone' },
@@ -32,27 +34,6 @@ const ROLE_TABS = [
   { value: 'pending', label: 'Awaiting approval' },
   { value: 'admin', label: 'Admins' },
 ]
-
-const ROLE_OPTIONS = [
-  { value: 'student', label: 'Student' },
-  { value: 'parent', label: 'Parent' },
-  { value: 'contributor', label: 'Contributor' },
-  { value: 'tutor', label: 'Tutor' },
-  { value: 'admin', label: 'Admin' },
-]
-
-function roleValue(user) {
-  return user.role === 'contributor' && user.contributor_type === 'tutor' ? 'tutor' : user.role
-}
-
-function roleLabel(user) {
-  if (user.role === 'contributor') {
-    return user.contributor_type === 'tutor'
-      ? 'Tutor'
-      : `Contributor · ${CONTRIBUTOR_TYPES.find((t) => t.value === user.contributor_type)?.label ?? 'Organisation'}`
-  }
-  return ROLE_OPTIONS.find((r) => r.value === user.role)?.label ?? user.role
-}
 
 function UserRow({ user, isMe, onChange }) {
   const [saving, setSaving] = useState(false)
@@ -73,19 +54,9 @@ function UserRow({ user, isMe, onChange }) {
 
   function changeRole(next) {
     if (next === roleValue(user)) return
-    const label = ROLE_OPTIONS.find((r) => r.value === next)?.label
-    const warning =
-      next === 'admin'
-        ? `Make ${user.display_name} an ADMIN? Admins can publish opportunities, manage every user and see all analytics.`
-        : `Change ${user.display_name} to ${label}?`
-    if (!window.confirm(warning)) return
-    const changes =
-      next === 'tutor'
-        ? { role: 'contributor', contributor_type: 'tutor' }
-        : next === 'contributor'
-          ? { role: 'contributor', contributor_type: user.contributor_type === 'tutor' ? 'professional' : user.contributor_type ?? 'professional' }
-          : { role: next, contributor_type: null, verified: false, can_host_live: false }
-    apply(changes, `${user.display_name} is now ${label === 'Admin' ? 'an' : 'a'} ${label}`)
+    const { confirm, changes, message } = roleChange(user, next)
+    if (!window.confirm(confirm)) return
+    apply(changes, message)
   }
 
   return (
@@ -95,7 +66,9 @@ function UserRow({ user, isMe, onChange }) {
           <GradientAvatar name={user.organization_name || user.display_name} src={user.avatar_url} />
           <div className="min-w-0">
             <p className="truncate text-[15px] font-medium">
-              {user.display_name}
+              <Link to={createPageUrl('UserProfile', { id: user.user_id })} className="hover:text-primary hover:underline">
+                {user.display_name}
+              </Link>
               {isMe && <span className="ml-1 text-xs text-muted-foreground">(you)</span>}
             </p>
             <p className="truncate text-xs text-muted-foreground">

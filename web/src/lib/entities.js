@@ -87,7 +87,6 @@ export const entities = {
   Comment: createEntity('comments'),
   Like: createEntity('likes'),
   Follow: createEntity('follows'),
-  Poll: createEntity('polls'),
   LiveStream: createEntity('live_streams'),
   Application: createEntity('applications'),
   SavedItem: createEntity('saved_items'),
