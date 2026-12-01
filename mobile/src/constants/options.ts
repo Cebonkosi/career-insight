@@ -34,6 +34,7 @@ export const POST_TYPES: { value: PostType; label: string }[] = [
   { value: 'story', label: 'Story' },
   { value: 'announcement', label: 'Announcement' },
   { value: 'question', label: 'Question' },
+  { value: 'poll', label: 'Poll' },
 ];
 
 export function postTypeLabel(type: PostType | null) {

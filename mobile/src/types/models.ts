@@ -117,7 +117,14 @@ export type SavedDownload = {
   form_url: string | null;
 };
 
-export type PostType = 'article' | 'tip' | 'story' | 'announcement' | 'question';
+export type PostType = 'article' | 'tip' | 'story' | 'announcement' | 'question' | 'poll';
+
+export type PollOption = {
+  id: string;
+  position: number;
+  label: string;
+  votes_count: number;
+};
 export type PostStatus = 'published' | 'draft' | 'flagged' | 'removed';
 
 export type Post = {
@@ -132,6 +139,10 @@ export type Post = {
   likes_count: number;
   comments_count: number;
   status: PostStatus;
+  /** Present on 'poll' posts. */
+  poll_options?: PollOption[];
+  /** The viewer's own vote (row-level security returns only theirs). */
+  my_vote?: { option_id: string }[];
   created_at: string;
   updated_at: string;
 };

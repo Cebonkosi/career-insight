@@ -1,23 +1,30 @@
 import { useQuery } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams } from 'expo-router';
-import { Globe, UserCheck, UserPlus } from 'lucide-react-native';
-import * as WebBrowser from 'expo-web-browser';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Share2, UserCheck, UserPlus } from 'lucide-react-native';
+import { useState } from 'react';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
 import { EmptyState } from '@/components/empty-state';
-import { AuthorPosts } from '@/components/posts/author-posts';
+import { AuthorPosts, type AuthorPostsFilter } from '@/components/posts/author-posts';
 import { ProfileHeader } from '@/components/profiles/profile-header';
 import { QueryState } from '@/components/query-state';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
+import { Segmented } from '@/components/ui/segmented';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useFollowing } from '@/hooks/use-following';
 import { queryKeys } from '@/lib/query-keys';
 import { getProfileCard } from '@/services/profile';
+
+const TABS: { value: AuthorPostsFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'photos', label: 'Photos' },
+  { value: 'videos', label: 'Videos' },
+];
 
 /** Someone else's public profile: no contact details, just their card and posts (NFR-001, NAV-005). */
 export default function PublicProfileScreen() {
@@ -25,13 +32,19 @@ export default function PublicProfileScreen() {
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const { isFollowing, toggleFollow } = useFollowing();
+  const [tab, setTab] = useState<AuthorPostsFilter>('all');
   const card = useQuery({ queryKey: queryKeys.profileCard(userId), queryFn: () => getProfileCard(userId) });
 
   if (userId === session?.user.id) return <Redirect href="/profile" />;
 
   const data = card.data;
   const following = isFollowing(userId);
-  const website = data?.website && /^https?:\/\//.test(data.website) ? data.website : null;
+
+  function shareProfile() {
+    if (!data) return;
+    const name = data.role === 'contributor' && data.organization_name ? data.organization_name : data.display_name;
+    Share.share({ message: `Have a look at ${name} on Career Insight: careerinsight://profile/${userId}` });
+  }
 
   return (
     <ThemedView style={styles.flex}>
@@ -51,19 +64,18 @@ export default function PublicProfileScreen() {
                 <View style={styles.actions}>
                   <Button
                     title={following ? 'Following' : 'Follow'}
-                    variant={following ? 'outline' : 'primary'}
+                    variant={following ? 'secondary' : 'primary'}
                     icon={following ? UserCheck : UserPlus}
                     style={styles.flex}
                     onPress={() => toggleFollow(userId)}
                   />
-                  {website && (
-                    <Button title="Website" variant="ghost" icon={Globe} onPress={() => WebBrowser.openBrowserAsync(website)} />
-                  )}
+                  <Button title="Share" variant="secondary" icon={Share2} style={styles.flex} onPress={shareProfile} />
                 </View>
               }
             />
-            <ThemedText type="heading">Posts</ThemedText>
-            <AuthorPosts authorId={userId} emptyText="Nothing shared yet." />
+            <Segmented options={TABS} value={tab} onChange={setTab} />
+            <ThemedText type="heading">{{ all: 'All posts', photos: 'Photos', videos: 'Videos' }[tab]}</ThemedText>
+            <AuthorPosts authorId={userId} filter={tab} emptyText="Nothing shared yet." />
           </>
         )}
       </ScrollView>
@@ -85,6 +97,5 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: Spacing.two,
-    marginTop: Spacing.one,
   },
 });

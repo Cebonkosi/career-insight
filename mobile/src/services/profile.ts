@@ -84,6 +84,24 @@ export async function searchProfiles(search: string, limit = 20) {
   return data;
 }
 
+/**
+ * Candidates for the "Recommended" rows in the feed: the most followed public
+ * profiles other than the viewer, verified first. Grouping happens in the app.
+ */
+export async function listRecommendedProfiles(viewerId: string, limit = 60) {
+  const { data, error } = await supabase
+    .from('profile_cards')
+    .select('*')
+    .neq('role', 'admin')
+    .neq('user_id', viewerId)
+    .order('verified', { ascending: false })
+    .order('followers_count', { ascending: false })
+    .limit(limit)
+    .returns<ProfileCard[]>();
+  if (error) throw error;
+  return data;
+}
+
 export async function listFollowingIds(userId: string) {
   const { data, error } = await supabase
     .from('follows')

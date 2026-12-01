@@ -110,7 +110,7 @@ export default function PostDetailScreen() {
             )
           ) : (
             <>
-              <PostCard post={data} liked={isLiked(data.id)} onToggleLike={() => toggleLike(data.id)} standalone />
+              <PostCard post={data} liked={isLiked(data.id)} onToggleLike={() => toggleLike(data.id)} standalone inset={false} />
 
               {data.status === 'flagged' && mine && (
                 <ThemedText type="caption" themeColor="warning">

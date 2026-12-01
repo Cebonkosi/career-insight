@@ -84,8 +84,8 @@ export default function ProfileScreen() {
           profile={profile}
           actions={
             <View style={styles.actions}>
-              <Button title="Edit profile" variant="outline" icon={Pencil} style={styles.flex} onPress={() => router.push('/profile/edit')} />
-              <Button title="Sign out" variant="ghost" icon={LogOut} onPress={confirmSignOut} />
+              <Button title="Edit profile" icon={Pencil} style={styles.flex} onPress={() => router.push('/profile/edit')} />
+              <Button title="Sign out" variant="secondary" icon={LogOut} style={styles.flex} onPress={confirmSignOut} />
             </View>
           }
         />
@@ -115,7 +115,6 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: Spacing.two,
-    marginTop: Spacing.one,
   },
   list: {
     gap: Spacing.three,

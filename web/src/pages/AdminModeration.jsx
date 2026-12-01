@@ -30,6 +30,7 @@ const POST_TYPES = [
   { value: 'story', label: 'Story' },
   { value: 'announcement', label: 'Announcement' },
   { value: 'question', label: 'Question' },
+  { value: 'poll', label: 'Poll' },
 ]
 
 const TABS = [
@@ -43,9 +44,19 @@ function PostSummary({ post }) {
       <GradientAvatar name={post.author_name} src={post.author_avatar} />
       <div className="min-w-0">
         <p className="whitespace-pre-line text-[15px]">{post.content}</p>
-        {post.media_urls?.[0] && (
-          <img src={post.media_urls[0]} alt="Post attachment" className="mt-2 h-28 rounded-lg border border-border object-cover" />
-        )}
+        {post.media_urls?.[0] &&
+          (post.media_urls[0].includes('/post-videos/') ? (
+            // Video posts store [video, poster]; the poster shows until the admin plays it.
+            <video
+              src={post.media_urls[0]}
+              poster={post.media_urls[1] || undefined}
+              controls
+              preload="none"
+              className="mt-2 h-40 rounded-lg border border-border bg-black"
+            />
+          ) : (
+            <img src={post.media_urls[0]} alt="Post attachment" className="mt-2 h-28 rounded-lg border border-border object-cover" />
+          ))}
         <p className="mt-1 text-xs capitalize text-muted-foreground">
           {[post.author_name, post.author_role, formatDateTime(post.created_at)].filter(Boolean).join(' · ')}
         </p>
