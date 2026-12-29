@@ -8,7 +8,7 @@
     "scheme": "careerinsight",
     "userInterfaceStyle": "automatic",
     "android": {
-      "package": "com.cebolenkosi12.careerinsight",
+      "package": "com.career.insight",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
