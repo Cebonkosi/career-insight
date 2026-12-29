@@ -1,7 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react-native';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ApprovalBanner } from '@/components/approval-banner';
 import { EmptyState } from '@/components/empty-state';
@@ -10,11 +9,10 @@ import { PostCard } from '@/components/posts/post-card';
 import { RecommendedStrip, groupRecommendations, type RecommendationGroup } from '@/components/posts/recommended-strip';
 import { QueryState } from '@/components/query-state';
 import { TabScreen } from '@/components/tab-screen';
-import { BottomTabInset, Fonts, Radius, Spacing } from '@/constants/theme';
+import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useFollowing } from '@/hooks/use-following';
 import { usePostLikes } from '@/hooks/use-post-likes';
-import { useTheme } from '@/hooks/use-theme';
 import { queryKeys } from '@/lib/query-keys';
 import { listLatestOpportunities } from '@/services/opportunities';
 import { POSTS_PAGE_SIZE, listPosts } from '@/services/posts';
@@ -45,9 +43,8 @@ function withRecommendations(posts: Post[], groups: RecommendationGroup[]): Feed
   return items;
 }
 
-/** Home: a search bar and opportunity row (UAT NAV-007, OPP-010) above the community feed. */
+/** Home: header search (UAT NAV-007) and an opportunity row (OPP-010) above the community feed. */
 export default function HomeScreen() {
-  const theme = useTheme();
   const { session } = useAuth();
   const { followingIds } = useFollowing();
   const [search, setSearch] = useState('');
@@ -77,19 +74,6 @@ export default function HomeScreen() {
 
   const header = (
     <View style={styles.header}>
-      <View style={[styles.search, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-        <Search color={theme.textSecondary} size={20} />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search posts and people"
-          placeholderTextColor={theme.textMuted}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          accessibilityLabel="Search posts and people"
-          style={[styles.searchInput, { color: theme.text }]}
-        />
-      </View>
       <ApprovalBanner />
 
       {!term &&
@@ -111,7 +95,7 @@ export default function HomeScreen() {
   );
 
   return (
-    <TabScreen>
+    <TabScreen search={{ value: search, onChange: setSearch, placeholder: 'Search posts and people' }}>
       <FlatList
         data={items}
         keyExtractor={(item) => (item.kind === 'post' ? item.post.id : item.key)}
@@ -162,21 +146,6 @@ const styles = StyleSheet.create({
     gap: Spacing.four,
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.two,
-  },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two + 2,
-    minHeight: 50,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: Fonts.regular,
-    fontSize: 15,
-    paddingVertical: Spacing.two,
   },
   row: {
     gap: Spacing.three - 4,

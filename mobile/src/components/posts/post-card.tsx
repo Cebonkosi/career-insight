@@ -1,15 +1,15 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { BadgeCheck, Bookmark, Heart, MessageCircle, Plus, Send } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GradientAvatar } from '@/components/brand/gradient-avatar';
+import { PhotoCollage } from '@/components/posts/photo-collage';
 import { PostPoll } from '@/components/posts/post-poll';
 import { PostVideo } from '@/components/posts/post-video';
 import { ThemedText } from '@/components/themed-text';
 import { Tag } from '@/components/ui/chip';
 import { postTypeLabel } from '@/constants/options';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useFollowing } from '@/hooks/use-following';
 import { useSavedPosts } from '@/hooks/use-saved-posts';
@@ -38,7 +38,7 @@ export function roleLabel(role: Post['author_role']) {
 
 /**
  * A feed post laid out flat, edge to edge, with a divider between posts rather
- * than a boxed card: author, text, optional image, then like / comment / share
+ * than a boxed card: author, text, optional photos or video, then like / comment / share
  * on the left and save on the right.
  */
 export function PostCard({ post, liked, onToggleLike, standalone, inset = true }: PostCardProps) {
@@ -50,7 +50,7 @@ export function PostCard({ post, liked, onToggleLike, standalone, inset = true }
   // The "+" follows the author in one tap; once followed it goes away (unfollow lives on their profile).
   const canFollow = post.author_id !== session?.user.id && !isFollowing(post.author_id);
   const verifiedAuthor = post.author_role === 'contributor' || post.author_role === 'admin';
-  const image = post.media_urls?.[0];
+  const media = post.media_urls ?? [];
 
   const body = (
     <>
@@ -98,12 +98,8 @@ export function PostCard({ post, liked, onToggleLike, standalone, inset = true }
 
       {post.post_type === 'poll' && <PostPoll post={post} />}
 
-      {image &&
-        (isPostVideoUrl(image) ? (
-          <PostVideo uri={image} poster={postVideoPoster(post.media_urls)} />
-        ) : (
-          <Image source={image} style={styles.image} contentFit="cover" transition={150} accessibilityLabel="Post image" />
-        ))}
+      {media.length > 0 &&
+        (isPostVideoUrl(media[0]) ? <PostVideo uri={media[0]} poster={postVideoPoster(media)} /> : <PhotoCollage photos={media} />)}
 
       <View style={styles.actions}>
         <Pressable
@@ -211,11 +207,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  image: {
-    width: '100%',
-    aspectRatio: 4 / 3,
-    borderRadius: Radius.control,
   },
   actions: {
     flexDirection: 'row',

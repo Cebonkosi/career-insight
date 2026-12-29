@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { Camera } from 'lucide-react-native';
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
 import { GradientAvatar } from '@/components/brand/gradient-avatar';
+import { AchievementsEditor, withAchievement } from '@/components/profiles/achievements-editor';
 import { ScreenIntro } from '@/components/tab-screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -18,6 +19,7 @@ import { GRADES, PROVINCES } from '@/constants/options';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { errorMessage } from '@/lib/format';
+import { queryKeys } from '@/lib/query-keys';
 import { updateMyProfile } from '@/services/profile';
 import { uploadAvatar, validateAsset } from '@/services/storage';
 
@@ -26,6 +28,7 @@ const MAX_BIO = 300;
 /** Edit your own profile. Role, type and approval are changed by admins only (AUTH-008). */
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const { session, profile, refreshProfile } = useAuth();
   const [name, setName] = useState(profile?.display_name ?? '');
   const [bio, setBio] = useState(profile?.bio ?? '');
@@ -33,6 +36,8 @@ export default function EditProfileScreen() {
   const [city, setCity] = useState(profile?.city ?? '');
   const [school, setSchool] = useState(profile?.school ?? '');
   const [grade, setGrade] = useState(profile?.grade ?? null);
+  const [achievements, setAchievements] = useState(profile?.achievements ?? []);
+  const [achievementDraft, setAchievementDraft] = useState('');
   const [organization, setOrganization] = useState(profile?.organization_name ?? '');
   const [website, setWebsite] = useState(profile?.website ?? '');
   const [avatar, setAvatar] = useState(profile?.avatar_url ?? null);
@@ -52,12 +57,20 @@ export default function EditProfileScreen() {
         province,
         city: city.trim() || null,
         avatar_url: avatarUrl,
-        ...(isStudent ? { school: school.trim() || null, grade } : {}),
+        ...(isStudent
+          ? { school: school.trim() || null, grade, achievements: withAchievement(achievements, achievementDraft) }
+          : {}),
         ...(isContributor ? { organization_name: organization.trim() || null, website: website.trim() || null } : {}),
       });
       await refreshProfile();
     },
-    onSuccess: () => router.back(),
+    onSuccess: () => {
+      // The new name and photo also appear on this person's posts, comments, streams and card.
+      for (const queryKey of [['posts'], ['comments'], queryKeys.streams, ['profile-card']]) {
+        queryClient.invalidateQueries({ queryKey });
+      }
+      router.back();
+    },
     onError: (err) => Alert.alert('Could not save your profile', errorMessage(err, 'Please try again.')),
   });
 
@@ -82,7 +95,7 @@ export default function EditProfileScreen() {
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
           keyboardShouldPersistTaps="handled">
-          <ScreenIntro title="Edit profile." subtitle="Your name, photo, bio and province are visible to others. Contact details are not." />
+          <ScreenIntro title="Edit profile." subtitle={`Your name, photo, bio${isStudent ? ', achievements' : ''} and province are visible to others. Contact details are not.`} />
 
           <View style={styles.avatarRow}>
             <GradientAvatar name={name || profile.display_name} imageUrl={avatar} size={72} />
@@ -108,6 +121,18 @@ export default function EditProfileScreen() {
                 </View>
               </View>
             </>
+          )}
+
+          {isStudent && (
+            <View style={styles.group}>
+              <ThemedText type="heading">Achievements</ThemedText>
+              <AchievementsEditor
+                items={achievements}
+                onChange={setAchievements}
+                draft={achievementDraft}
+                onDraftChange={setAchievementDraft}
+              />
+            </View>
           )}
 
           {isContributor && (

@@ -36,6 +36,8 @@ export type UserProfile = {
   /** ISO date, YYYY-MM-DD. */
   date_of_birth: string | null;
   subjects: string[];
+  /** Public, students only, e.g. "Prefect". Missing until migration 0014 is applied. */
+  achievements?: string[];
   knows_career: boolean | null;
   has_child_in_school: boolean | null;
   child_grades: number[];
@@ -65,6 +67,8 @@ export type ProfileCard = {
   followers_count: number;
   following_count: number;
   created_at: string;
+  /** Students only; empty for everyone else. Missing until migration 0014 is applied. */
+  achievements?: string[];
 };
 
 export type OpportunityType =

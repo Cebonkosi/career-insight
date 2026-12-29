@@ -49,7 +49,7 @@ export async function createProfile(profile: NewProfile) {
 /** Fields a user may change on their own profile; role, type and verification are admin-only. */
 export type ProfileEdits = Pick<
   UserProfile,
-  'display_name' | 'bio' | 'province' | 'city' | 'school' | 'grade' | 'organization_name' | 'website' | 'avatar_url'
+  'display_name' | 'bio' | 'province' | 'city' | 'school' | 'grade' | 'achievements' | 'organization_name' | 'website' | 'avatar_url'
 >;
 
 export async function updateMyProfile(userId: string, edits: Partial<ProfileEdits>) {

@@ -86,6 +86,7 @@ function detailsFor(p) {
       ['Knows their career?', yesNo(p.knows_career)],
       ['Subjects', p.subjects],
       ['Interests', p.interests],
+      ['Achievements', p.achievements],
     ]
   }
   if (p.role === 'parent') {

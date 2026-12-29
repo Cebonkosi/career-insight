@@ -55,7 +55,13 @@ function PostSummary({ post }) {
               className="mt-2 h-40 rounded-lg border border-border bg-black"
             />
           ) : (
-            <img src={post.media_urls[0]} alt="Post attachment" className="mt-2 h-28 rounded-lg border border-border object-cover" />
+            <div className="mt-2 flex flex-wrap gap-2">
+              {post.media_urls.map((url, i) => (
+                <a key={url} href={url} target="_blank" rel="noreferrer">
+                  <img src={url} alt={`Post photo ${i + 1}`} className="h-28 rounded-lg border border-border object-cover" />
+                </a>
+              ))}
+            </div>
           ))}
         <p className="mt-1 text-xs capitalize text-muted-foreground">
           {[post.author_name, post.author_role, formatDateTime(post.created_at)].filter(Boolean).join(' · ')}
