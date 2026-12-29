@@ -29,6 +29,10 @@ import {
 import type { Post, PostType } from '@/types/models';
 
 export const MAX_POST_LENGTH = 2000;
+const MAX_POST_PHOTOS = 6;
+
+/** A photo on the post: `asset` is set while it still has to be uploaded; otherwise `uri` is its public URL. */
+type Photo = { uri: string; asset?: ImagePicker.ImagePickerAsset };
 
 type PostComposerProps = {
   initial?: Pick<Post, 'content' | 'post_type' | 'media_urls'>;
@@ -39,9 +43,9 @@ type PostComposerProps = {
 /**
  * Post form shared by the Post tab and editing. Categories are only offered to
  * admins and approved contributors and tutors (POST-005). Choosing "Poll" swaps
- * the image picker for 2–4 answer options; a poll's options and category are
+ * the photo picker for 2–4 answer options; a poll's options and category are
  * fixed once published, so editing a poll changes only its question. Approved
- * contributors and tutors can attach a short video instead of an image; it is
+ * contributors and tutors can attach a short video instead of photos; it is
  * compressed on the phone before upload to keep data costs down.
  */
 export function PostComposer({ initial, submitLabel, onSubmit }: PostComposerProps) {
@@ -50,10 +54,13 @@ export function PostComposer({ initial, submitLabel, onSubmit }: PostComposerPro
   const { canCategorisePosts, awaitingApproval } = useRole();
   const [content, setContent] = useState(initial?.content ?? '');
   const [postType, setPostType] = useState<PostType | null>(initial?.post_type ?? null);
-  const [existingMedia, setExistingMedia] = useState<string | null>(initial?.media_urls?.[0] ?? null);
+  const initialMedia = initial?.media_urls ?? [];
+  const initialVideo = initialMedia[0] && isPostVideoUrl(initialMedia[0]) ? initialMedia[0] : null;
+  const [photos, setPhotos] = useState<Photo[]>(() => (initialVideo ? [] : initialMedia.map((uri) => ({ uri }))));
+  const [existingVideo, setExistingVideo] = useState<string | null>(initialVideo);
   // An existing video post's poster frame, kept when the post is edited.
   const [existingPoster, setExistingPoster] = useState<string | null>(() => postVideoPoster(initial?.media_urls));
-  // A picked image or video; `picked.type` tells which.
+  // A newly picked video.
   const [picked, setPicked] = useState<ImagePicker.ImagePickerAsset | null>(null);
   // Still frame of the picked video, shown in the preview and uploaded as its poster.
   const [thumbnail, setThumbnail] = useState<{ video: string; uri: string } | null>(null);
@@ -93,7 +100,7 @@ export function PostComposer({ initial, submitLabel, onSubmit }: PostComposerPro
     try {
       validatePostVideo(asset);
       setPicked(asset);
-      setExistingMedia(null);
+      setExistingVideo(null);
       setExistingPoster(null);
       setThumbnail(null);
       makeVideoThumbnail(asset.uri).then((uri) => {
@@ -104,33 +111,46 @@ export function PostComposer({ initial, submitLabel, onSubmit }: PostComposerPro
     }
   }
 
-  async function pickImage() {
+  async function pickPhotos() {
+    const room = MAX_POST_PHOTOS - photos.length;
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       Alert.alert('Photo access needed', 'Allow photo access in your device settings to add an image.');
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsMultipleSelection: room > 1,
+      selectionLimit: room,
+      orderedSelection: true,
+    });
     if (result.canceled) return;
-    const asset = result.assets[0];
-    try {
-      validateAsset(asset, 'image');
-      setPicked(asset);
-      setExistingMedia(null);
-      setExistingPoster(null);
-      setThumbnail(null);
-    } catch (error) {
-      Alert.alert("That image can't be used", errorMessage(error, 'Please choose another image.'));
+
+    const added: Photo[] = [];
+    const problems = new Set<string>();
+    for (const asset of result.assets) {
+      try {
+        validateAsset(asset, 'image');
+        added.push({ uri: asset.uri, asset });
+      } catch (error) {
+        problems.add(errorMessage(error, 'Please choose another photo.'));
+      }
     }
+    // Some phones' pickers ignore the selection limit.
+    if (added.length > room) problems.add(`You can add up to ${MAX_POST_PHOTOS} photos to a post.`);
+    setPhotos((current) => [...current, ...added].slice(0, MAX_POST_PHOTOS));
+    if (problems.size) Alert.alert("Some photos weren't added", [...problems].join('\n'));
   }
 
   async function submit() {
     if (!trimmed || tooLong || !pollReady || !session) return;
     setSubmitting(true);
+    const uploaded = [...photos];
     try {
       const newPoll = isPoll && !editing && canCategorisePosts;
-      let mediaUrls: string[] = !newPoll && existingMedia ? [existingMedia, ...(existingPoster ? [existingPoster] : [])] : [];
-      if (!newPoll && picked?.type === 'video') {
+      let mediaUrls: string[] = !newPoll && existingVideo ? [existingVideo, ...(existingPoster ? [existingPoster] : [])] : [];
+      if (!newPoll && picked) {
         setProgress('Compressing video…');
         mediaUrls = await uploadPostVideo(
           session.user.id,
@@ -138,8 +158,13 @@ export function PostComposer({ initial, submitLabel, onSubmit }: PostComposerPro
           (p) => setProgress(p >= 1 ? 'Uploading video…' : `Compressing video… ${Math.round(p * 100)}%`),
           thumbnail?.video === picked.uri ? thumbnail.uri : null,
         );
-      } else if (!newPoll && picked) {
-        mediaUrls = [await uploadPostImage(session.user.id, picked)];
+      } else if (!newPoll && uploaded.length) {
+        for (const [index, photo] of uploaded.entries()) {
+          if (!photo.asset) continue;
+          if (uploaded.length > 1) setProgress(`Uploading photo ${index + 1} of ${uploaded.length}…`);
+          uploaded[index] = { uri: await uploadPostImage(session.user.id, photo.asset) };
+        }
+        mediaUrls = uploaded.map((photo) => photo.uri);
       }
       await onSubmit({
         content: trimmed,
@@ -150,14 +175,19 @@ export function PostComposer({ initial, submitLabel, onSubmit }: PostComposerPro
       setContent('');
       setPostType(null);
       setPollOptions(Array(MIN_POLL_OPTIONS).fill(''));
+      setPhotos([]);
       setPicked(null);
-      setExistingMedia(null);
+      setExistingVideo(null);
       setExistingPoster(null);
       setThumbnail(null);
     } catch (error) {
+      // Keep what did upload, so trying again only sends the rest.
+      setPhotos(uploaded);
       Alert.alert(
         error instanceof UploadRejected
-          ? `That ${picked?.type === 'video' ? 'video' : 'image'} can't be used`
+          ? picked
+            ? "That video can't be used"
+            : "A photo couldn't be uploaded"
           : 'Could not save your post',
         errorMessage(error, 'Please try again.'),
       );
@@ -167,8 +197,7 @@ export function PostComposer({ initial, submitLabel, onSubmit }: PostComposerPro
     }
   }
 
-  const preview = picked?.uri ?? existingMedia;
-  const previewIsVideo = picked ? picked.type === 'video' : Boolean(existingMedia && isPostVideoUrl(existingMedia));
+  const hasVideo = Boolean(picked ?? existingVideo);
   const seconds = picked?.duration ? Math.round(picked.duration / 1000) : null;
   const videoPoster = picked ? (thumbnail?.video === picked.uri ? thumbnail.uri : null) : existingPoster;
 
@@ -227,29 +256,48 @@ export function PostComposer({ initial, submitLabel, onSubmit }: PostComposerPro
         )
       ) : (
         <>
-          {preview ? (
-            <View>
-              {previewIsVideo ? (
-                <View style={[styles.preview, styles.videoPreview]}>
-                  {videoPoster && (
-                    <Image source={videoPoster} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel="Video preview" />
-                  )}
-                  <View style={styles.videoBadge}>
-                    <Film color="#FFFFFF" size={28} />
-                  </View>
-                  <ThemedText type="small" style={styles.videoText}>
-                    {seconds ? `Video · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : 'Video attached'}
-                  </ThemedText>
+          {photos.length > 0 && (
+            <View style={styles.photos}>
+              {photos.map((photo, index) => (
+                <View key={`${index}-${photo.uri}`} style={photos.length === 1 ? styles.onePhoto : styles.photo}>
+                  <Image
+                    source={photo.uri}
+                    style={styles.photoImage}
+                    contentFit="cover"
+                    accessibilityLabel={`Photo ${index + 1} of ${photos.length}`}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove photo ${index + 1}`}
+                    hitSlop={6}
+                    disabled={submitting}
+                    onPress={() => setPhotos((current) => current.filter((_, i) => i !== index))}
+                    style={[styles.removeImage, { backgroundColor: theme.backgroundElement }]}>
+                    <X color={theme.text} size={18} />
+                  </Pressable>
                 </View>
-              ) : (
-                <Image source={preview} style={styles.preview} contentFit="cover" accessibilityLabel="Selected image" />
-              )}
+              ))}
+            </View>
+          )}
+          {hasVideo ? (
+            <View>
+              <View style={[styles.preview, styles.videoPreview]}>
+                {videoPoster && (
+                  <Image source={videoPoster} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel="Video preview" />
+                )}
+                <View style={styles.videoBadge}>
+                  <Film color="#FFFFFF" size={28} />
+                </View>
+                <ThemedText type="small" style={styles.videoText}>
+                  {seconds ? `Video · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : 'Video attached'}
+                </ThemedText>
+              </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={previewIsVideo ? 'Remove video' : 'Remove image'}
+                accessibilityLabel="Remove video"
                 onPress={() => {
                   setPicked(null);
-                  setExistingMedia(null);
+                  setExistingVideo(null);
                   setExistingPoster(null);
                   setThumbnail(null);
                 }}
@@ -257,19 +305,26 @@ export function PostComposer({ initial, submitLabel, onSubmit }: PostComposerPro
                 <X color={theme.text} size={18} />
               </Pressable>
             </View>
-          ) : (
+          ) : photos.length < MAX_POST_PHOTOS ? (
             <View style={styles.mediaButtons}>
-              <Button title="Add an image" variant="outline" icon={ImagePlus} onPress={pickImage} style={styles.flex} />
-              {canCategorisePosts && (
+              <Button
+                title={photos.length ? `Add more photos (${photos.length}/${MAX_POST_PHOTOS})` : 'Add photos'}
+                variant="outline"
+                icon={ImagePlus}
+                onPress={pickPhotos}
+                disabled={submitting}
+                style={styles.flex}
+              />
+              {canCategorisePosts && !photos.length && (
                 <Button title="Add a video" variant="outline" icon={Film} onPress={pickVideo} style={styles.flex} />
               )}
             </View>
+          ) : null}
+          {canCategorisePosts && !photos.length && (
+            <ThemedText type="caption" themeColor="textMuted">
+              {`Videos: up to ${MAX_POST_VIDEO_SECONDS} seconds, made smaller before upload.`}
+            </ThemedText>
           )}
-          <ThemedText type="caption" themeColor="textMuted">
-            {canCategorisePosts
-              ? `Images: JPG, PNG or WebP, up to 5 MB. Videos: up to ${MAX_POST_VIDEO_SECONDS} seconds, made smaller before upload.`
-              : 'JPG, PNG or WebP, up to 5 MB.'}
-          </ThemedText>
         </>
       )}
 
@@ -322,6 +377,23 @@ const styles = StyleSheet.create({
   },
   counter: {
     alignSelf: 'flex-end',
+  },
+  photos: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  onePhoto: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+  },
+  photo: {
+    width: '48%',
+    aspectRatio: 1,
+  },
+  photoImage: {
+    flex: 1,
+    borderRadius: Radius.card,
   },
   preview: {
     width: '100%',

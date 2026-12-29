@@ -6,6 +6,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ScrollToTop } from '@/components/layout/ScrollToTop'
 import { Toaster } from '@/components/ui/sonner'
 
+import Guest from '@/pages/Guest'
 import Login from '@/pages/Login'
 import ForgotPassword from '@/pages/ForgotPassword'
 import ResetPassword from '@/pages/ResetPassword'
@@ -28,7 +29,7 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
 })
 
-// The web app is the admin console. Students, parents and contributors use the
+// "/" is the public guest page; everything else is the admin console. Students, parents and contributors use the
 // Expo mobile app in ../mobile; AppLayout turns away any non-admin profile.
 export default function App() {
   return (
@@ -37,13 +38,13 @@ export default function App() {
         <BrowserRouter>
           <ScrollToTop />
           <Routes>
+            <Route path="/" element={<Guest />} />
             <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
 
             <Route element={<ProtectedRoute />}>
               <Route element={<AppLayout />}>
-                <Route path="/" element={<Navigate to="/admin" replace />} />
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/admin/opportunities" element={<AdminOpportunities />} />
                 <Route path="/admin/moderation" element={<AdminModeration />} />

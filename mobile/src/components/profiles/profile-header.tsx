@@ -9,6 +9,7 @@ import {
   Globe,
   GraduationCap,
   MapPin,
+  Trophy,
   type LucideIcon,
 } from 'lucide-react-native';
 import type { ReactNode } from 'react';
@@ -36,7 +37,7 @@ type ProfileLike = Pick<
   | 'following_count'
 > &
   Partial<Pick<UserProfile, 'grade'>> &
-  Partial<Pick<ProfileCard, 'created_at'>>;
+  Partial<Pick<ProfileCard, 'created_at' | 'achievements'>>;
 
 /** How far the screen's content padding is bled out so the cover runs edge to edge. */
 const BLEED = Spacing.four;
@@ -68,7 +69,7 @@ function GlanceRow({ icon: Icon, label, onPress }: { icon: LucideIcon; label: st
   );
 }
 
-/** Cover, large avatar, centred name and counts, actions and an "At a glance" list; shared by your own profile and other people's. */
+/** Cover, large avatar, centred name and counts, actions, a student's achievements and an "At a glance" list; shared by your own profile and other people's. */
 export function ProfileHeader({ profile, actions }: { profile: ProfileLike; actions?: ReactNode }) {
   const theme = useTheme();
   const isOrg = Boolean(profile.organization_name) && profile.role === 'contributor';
@@ -115,6 +116,20 @@ export function ProfileHeader({ profile, actions }: { profile: ProfileLike; acti
 
         {actions ? <View style={styles.actions}>{actions}</View> : null}
       </View>
+
+      {profile.role === 'student' && profile.achievements?.length ? (
+        <View style={styles.glance}>
+          <ThemedText type="heading">Achievements</ThemedText>
+          {profile.achievements.map((achievement) => (
+            <View key={achievement} style={styles.glanceRow}>
+              <Trophy color={theme.primary} size={22} strokeWidth={1.75} />
+              <ThemedText type="default" style={styles.shrink}>
+                {achievement}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.glance}>
         <ThemedText type="heading">At a glance</ThemedText>

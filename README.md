@@ -18,7 +18,7 @@ Behaviour is specified by the client's UAT plan; [docs/UAT-traceability.md](docs
 | Folder | Who uses it | Stack |
 | --- | --- | --- |
 | `mobile/` | Students, parents, contributors | Expo SDK 58 (Expo Router, React Native, TypeScript) |
-| `web/` | Admins only — non-admin profiles get an "Admins only" screen | React + Vite + Tailwind + shadcn/ui (Radix) |
+| `web/` | Public guest page at `/`; the rest is admins only — non-admin profiles get an "Admins only" screen | React + Vite + Tailwind + shadcn/ui (Radix) |
 | `supabase/` | Shared backend for both | Postgres + Auth + Storage + Realtime + Edge Functions |
 
 Claude (Anthropic API) powers Career Compass via a server-side edge function.

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Outlet } from 'react-router-dom'
 import { ShieldAlert } from 'lucide-react'
 import { useUserProfile } from '@/hooks/useUserProfile'
@@ -25,6 +26,10 @@ function AdminsOnly() {
 
 export function AppLayout() {
   const { profile, loading } = useUserProfile()
+
+  useEffect(() => {
+    document.title = 'Career Insight Admin'
+  }, [])
 
   if (loading) return null
   if (profile?.role !== 'admin') return <AdminsOnly />

@@ -231,6 +231,60 @@ do $$ declare j json; begin
 end $$;
 
 -- ---------------------------------------------------------------------------
+-- Changing your photo or name updates what you already published (0013)
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated"}', true);
+
+do $$ declare pid uuid; r record; begin
+  insert into public.posts (author_id, content) values (auth.uid(), 'Posted before adding a photo') returning id into pid;
+  insert into public.comments (post_id, author_id, content) values (pid, auth.uid(), 'Comment before photo');
+  update public.user_profiles set avatar_url = 'https://example.test/me.jpg', display_name = 'UAT Parent Renamed' where user_id = auth.uid();
+  select p.author_name, p.author_avatar, c.author_avatar as comment_avatar into r
+    from public.posts p join public.comments c on c.post_id = p.id where p.id = pid;
+  insert into uat_results values ('PROF photo and name reach existing posts and comments',
+    r.author_avatar = 'https://example.test/me.jpg' and r.comment_avatar = 'https://example.test/me.jpg' and r.author_name = 'UAT Parent Renamed', r::text);
+  update public.posts set author_avatar = 'https://example.test/forged.jpg' where id = pid;
+  select author_avatar into r from public.posts where id = pid;
+  insert into uat_results values ('PROF author details on a post still cannot be forged', r.author_avatar = 'https://example.test/me.jpg', r::text);
+exception when others then
+  insert into uat_results values ('PROF photo and name reach existing posts and comments', false, sqlerrm);
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Student achievements are public, limited, and students' own (0014)
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated"}', true);
+
+do $$ begin
+  update public.user_profiles set achievements = array['Prefect', 'Toastmasters'] where user_id = auth.uid();
+  begin
+    update public.user_profiles set achievements = array_fill('x'::text, array[11]) where user_id = auth.uid();
+    insert into uat_results values ('ACH more than 10 achievements rejected', false, 'update succeeded');
+  exception when check_violation then
+    insert into uat_results values ('ACH more than 10 achievements rejected', true, sqlerrm);
+  end;
+  begin
+    update public.user_profiles set achievements = array[' '] where user_id = auth.uid();
+    insert into uat_results values ('ACH blank achievement rejected', false, 'update succeeded');
+  exception when check_violation then
+    insert into uat_results values ('ACH blank achievement rejected', true, sqlerrm);
+  end;
+end $$;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated"}', true);
+
+do $$ declare a text[]; n int; begin
+  select achievements into a from public.profile_cards where user_id = '00000000-0000-4000-a000-000000000001';
+  insert into uat_results values ('ACH organisation sees a student''s achievements', a = array['Prefect', 'Toastmasters'], coalesce(a::text, 'null'));
+  update public.user_profiles set achievements = array['Forged'] where user_id = '00000000-0000-4000-a000-000000000001';
+  get diagnostics n = row_count;
+  insert into uat_results values ('ACH others cannot change a student''s achievements', n = 0, n || ' rows changed');
+  update public.user_profiles set achievements = array['Not a student'] where user_id = auth.uid();
+  select achievements into a from public.profile_cards where user_id = auth.uid();
+  insert into uat_results values ('ACH only students'' achievements are shown', a = '{}', a::text);
+end $$;
+
+-- ---------------------------------------------------------------------------
 -- Report and roll back
 -- ---------------------------------------------------------------------------
 reset role;

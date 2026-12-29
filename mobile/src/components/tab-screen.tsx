@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppHeader } from '@/components/app-header';
+import { AppHeader, type HeaderSearch } from '@/components/app-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
 /** A tab's frame: the branded app header, then the screen's own scrolling content. */
-export function TabScreen({ children }: { children: ReactNode }) {
+export function TabScreen({ children, search }: { children: ReactNode; search?: HeaderSearch }) {
   return (
     <ThemedView style={styles.flex}>
-      <AppHeader />
+      <AppHeader search={search} />
       <View style={styles.inner}>{children}</View>
     </ThemedView>
   );
